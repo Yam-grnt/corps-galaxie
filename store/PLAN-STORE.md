@@ -20,7 +20,13 @@ Raisons : le relais n'a jamais été essayé contre l'API réelle, l'identifiant
 « Enfant » imposerait un consentement parental, et la déclaration de données à Meta devient triviale.
 Le guide local (260 phrases comprises sur 260) reste. Le guide en ligne revient dans une version 1.1.
 
-Si tu préfères sortir avec le guide en ligne, dis-le : les étapes 2.6 et 4.3 changent.
+Confirmé le 5 décembre 2026, avec trois autres décisions :
+
+- **application payante, 6,99 USD** (voir 4.7 et 6.1) ;
+- **groupe d'âge « Teens and Adults (13+) »** : le plus simple à faire accepter, sans Platform SDK ni Data Use
+  Checkup. « Mixed Ages » a été étudié et écarté pour la v1 (`store/EXIGENCES.md` § 8) ;
+- **Quest 3 et Quest 3S** visés (extension OpenXR Vendors 4.2.2) ; Quest 2 et Quest Pro seulement après un essai sur
+  ce matériel.
 
 ## Phase 1 — Corriger ce qu'un testeur de Meta verra en dix minutes [AGENT]
 
@@ -103,20 +109,24 @@ ordinateur n'est relié à cette session.
   avant toute publication. **[META]** délai de réponse variable.
 - **4.3 Créer l'application** : « Create New App », plateforme Meta Horizon OS, nom « Le corps galaxie ».
   Noter l'identifiant de l'application (App ID).
-- **4.4 Déclaration d'usage des données** (« Data Use Checkup ») : avec la v1 sans connexion, ne demander
-  aucune fonction de plateforme, ou seulement celles que la vérification de droits impose. Coller l'adresse
-  de la politique de confidentialité.
+- **4.4 Déclaration d'usage des données** (« Data Use Checkup ») : rien à faire. La v1 n'utilise aucune fonction du
+  Platform SDK (groupe d'âge 13+, pas de vérification de droits) : ne demander aucune fonction. Coller seulement
+  l'adresse de la politique de confidentialité dans la fiche.
 - **4.5 Clé de signature** : la créer sur ton PC en suivant `store/SIGNATURE.md`, la garder en deux copies
   hors du dépôt, puis déposer les trois secrets dans GitHub (Settings → Secrets and variables → Actions).
   Une clé perdue interdit toute mise à jour.
 - **4.6 Secrets d'envoi** : déposer `META_APP_ID` et `META_APP_SECRET` (tableau de bord → API) dans les
-  secrets GitHub, pour que la chaîne envoie les versions toute seule.
-- **4.7 Informations financières** : nécessaires seulement si l'application est payante.
+  secrets GitHub, pour que la chaîne envoie les versions toute seule. Avant le premier lancement de `store.yml` :
+  **dépôt privé** (l'APK d'une application payante ne doit pas être téléchargeable), voir `store/SIGNATURE.md`.
+- **4.7 Informations financières** : **nécessaires** (application payante). Tableau de bord → Team → Payment
+  Information → Add Payment Information : pays et type d'entité, nom, adresse, numéro fiscal, date de naissance du
+  titulaire, compte bancaire **au même nom que le compte développeur**, formulaire fiscal américain (W-8BEN pour un
+  particulier hors États-Unis). Les informations fiscales ne se corrigent pas après envoi : les relire avant.
 
 ## Phase 5 — Essais au casque [YAM], corrections [AGENT]
 
 - **5.1** Lancer le flux `store.yml` : la version part sur le canal ALPHA. T'inviter comme testeur, installer
-  depuis le store sur le Quest 3.
+  depuis le store sur le Quest 3, et sur un **Quest 3S** (le tien ou un prêt : il est déclaré, il doit être essayé).
 - **5.2 Liste d'essai** fournie dans `store/ESSAI-CASQUE.md` : fréquence d'images (outil OVR Metrics),
   mains, manettes, menu de paume, réalité mixte, micro, pause et reprise, bouton Meta, sortie de
   l'application, vingt minutes d'usage sans chauffe ni chute d'images.
@@ -127,7 +137,7 @@ ordinateur n'est relié à cette session.
 ## Phase 6 — Soumission et publication
 
 - **6.1 [YAM]** Remplir la fiche avec les textes de `store/fiche/`, téléverser les images, répondre au
-  questionnaire d'âge, choisir pays et prix.
+  questionnaire d'âge, déclarer le groupe d'âge « Teens and Adults (13+) », choisir les pays et le prix : 6,99 USD.
 - **6.2 [YAM]** Passer la version du canal ALPHA au canal de production, puis « Submit for review ».
 - **6.3 [META]** Revue technique et de contenu. En cas de refus, Meta cite le contrôle échoué.
 - **6.4 [AGENT]** Corriger le point refusé, nouvel envoi, nouvelle soumission.
@@ -141,8 +151,10 @@ ordinateur n'est relié à cette session.
 
 ## Ce dont j'ai besoin de toi, dans l'ordre
 
-1. Ton accord sur la v1 sans connexion.
+1. ~~Ton accord sur la v1 sans connexion.~~ Donné.
 2. Le nom d'éditeur à afficher sur le store et une adresse de contact publique pour la politique de
    confidentialité.
-3. Gratuit ou payant, et à quel prix.
-4. Les étapes 4.1 à 4.6, une fois la phase 2 poussée.
+3. ~~Gratuit ou payant, et à quel prix.~~ Payant, 6,99 USD.
+4. Les étapes 4.1 à 4.7, une fois la phase 2 poussée ; le dépôt en privé avant le premier lancement de `store.yml`.
+5. Ta décision sur le nom du public « Enfant » (proposition : « Simple », `store/EXIGENCES.md` § 8).
+6. Un essai sur un Quest 3S.

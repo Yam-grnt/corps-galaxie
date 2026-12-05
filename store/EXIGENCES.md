@@ -72,7 +72,7 @@ Contrôles **conseillés** (non bloquants) et écarts connus :
 
 | Contrôle | Conseil | Dans le projet |
 |---|---|---|
-| Security.1 | vérification de droits (« entitlement check ») dans les 10 s. **Non exigée** : « Apps are not required to perform a platform entitlement check » (`vrc-quest-security-1`) | non faite : elle demande le Platform SDK, absent du projet |
+| Security.1 | vérification de droits (« entitlement check ») dans les 10 s. **Non exigée** : « Apps are not required to perform a platform entitlement check » (`vrc-quest-security-1`) | non faite, même en payant : elle demande le Platform SDK, que la v1 écarte entièrement (pas de DUC pour la seule vérification dans l'application, d'après `documentation/native/ps-entitlement-check`, 21 oct. 2026). Conséquence : pas de protection contre la copie de l'APK |
 | Performance.4 | échelle de rendu d'au moins 85 % | à mesurer au casque |
 | Input.1 | menu sur le bouton menu de la manette gauche | fait (et B/Y tenu, paume) |
 | Input.2 | saisir avec la gâchette du majeur | fait |
@@ -86,16 +86,21 @@ Contrôles **conseillés** (non bloquants) et écarts connus :
 | Exigence | Valeur lue | Source | État |
 |---|---|---|---|
 | Vérification de l'organisation | obligatoire avant de publier ou de mettre à jour ; « Admin verification » par pièce d'identité, conseillée aux indépendants, « typically completed within minutes » ; ou vérification d'entreprise | `publish-organization-verification` (24 août 2026) | toi |
-| Déclaration d'usage des données (« Data Use Checkup ») | exigée seulement pour les applications qui utilisent des fonctions du Platform SDK (identifiant d'utilisateur, profil, achats…) : « Apps that don't use these Platform SDK features do not need a DUC » | `publish-data-use` (2 déc. 2026) | la v1 n'en utilise aucune : pas de DUC |
+| Déclaration d'usage des données (« Data Use Checkup ») | exigée seulement pour les applications qui utilisent des fonctions du Platform SDK (identifiant d'utilisateur, profil, achats…) : « Apps that don't use these Platform SDK features do not need a DUC » | `publish-data-use` (2 déc. 2026) | la v1 n'en utilise aucune (groupe d'âge 13+, pas de vérification de droits) : pas de DUC |
 | Questions sur le traitement des données | posées dans le cadre du DUC | `data-handling-questions` (2 juil. 2026) | sans objet tant qu'il n'y a pas de DUC |
-| Groupe d'âge | auto-certification **obligatoire** : « Teens and Adults (13+) », « Mixed Ages » ou « Children (under 13) ». Moins de 10 ans interdits. « Mixed Ages » impose l'API Get Age Category (Platform SDK). Aucune publicité | `age-groups` (28 oct. 2026) | toi — voir `fiche/reponses.md` : 13+ recommandé |
+| Groupe d'âge | auto-certification **obligatoire** : « Teens and Adults (13+) », « Mixed Ages » ou « Children (under 13) ». Moins de 10 ans interdits. « Mixed Ages » impose l'API Get Age Category (Platform SDK). Aucune publicité | `age-groups` (28 oct. 2026) | **décidé : « Teens and Adults (13+) »**, `TEENS_AND_ADULTS` dans `store.yml` ; à confirmer par toi dans le tableau de bord. « Mixed Ages » : voir § 8 |
 | Classification IARC | questionnaire obligatoire, avec une adresse de contact | `publish-app-metadata`, `age-groups` | toi. Le contenu du questionnaire n'est pas public : **non confirmé** |
 | Création de l'application | « Create a New App », plateforme « Meta Horizon Store » ; le nom doit être libre | `publish-create-app` (27 oct. 2026) | toi |
 | Canaux | ALPHA, BETA, RC sur invitation ; Production déclenche la revue. Toute version envoyée, même en ALPHA, doit respecter les règles de paquet | `publish-release-channels` (1er déc. 2026) | — |
 | Envoi en ligne de commande | `ovr-platform-util upload-quest-build --app-id … --app-secret … --apk … --channel alpha --age-group …` ; la version Linux est « experimental » ; sans `--age-group`, l'envoi reste en brouillon | `publish-reference-platform-command-line-utility` (20 juil. 2026) | `store.yml` |
 | Identifiants d'envoi | tableau de bord → Development → API : « App ID » et « App Credentials » | même page | toi (secrets `META_APP_ID`, `META_APP_SECRET`) |
 | Délai de revue | soumettre au moins deux semaines avant la date voulue | `publish-submit` (8 mai 2026) | — |
-| Prix | gratuit, ou au moins 0,99 USD | `monetization-pricing` | toi |
+| Prix | gratuit, ou de 0,99 à 299,99 USD (« the minimum MSRP for apps and add-on content is $0.99 », « the maximum MSRP for apps is $299.99 ») ; modifiable après la soumission | `monetization-pricing` (30 mars 2026) | **décidé : 6,99 USD**. Présence de 6,99 dans la liste déroulante « MSRP » : **non confirmé** |
+| Prix par pays | le prix se choisit en USD ; par pays : « Default » (taux de change, mis à jour automatiquement), « Custom price », ou « Suggested conversion » (Australie, Canada, zone euro, Japon, Corée du Sud, Royaume-Uni). Prix affiché taxe comprise hors États-Unis et Canada | `monetization-country-specific-pricing` (30 mars 2026) | toi (onglet Pricing de la soumission) |
+| Changement de prix | 30 jours d'attente entre deux changements ; certains pays imposent de maintenir un prix (indiqué dans le formulaire) | `publish-account-management-bank-tax` (13 mai 2026), `monetization-country-specific-pricing` | — |
+| Part prélevée par Meta | « platform fee (30% unless otherwise agreed) », retirée après les taxes de vente ; solde versé en USD à la fin du cycle mensuel. Meta reverse la TVA pour l'UE et, entre autres, la Suisse | `publish-account-management-bank-tax` (13 mai 2026) | — |
+| Informations de paiement | obligatoires pour vendre : pays, type d'entité, nom, adresse, numéro fiscal, titulaire, compte bancaire au nom du compte développeur, formulaire W-8 ou W-9 ; les informations fiscales ne se corrigent plus après envoi | même page | toi (Team → Payment Information) |
+| Seuil ou délai du premier versement | **non confirmé** (rien dans les pages lues) | — | — |
 
 ## 5. Fiche
 
@@ -152,6 +157,84 @@ Contrôles **conseillés** (non bloquants) et écarts connus :
   permise avec attribution ; le partage à l'identique porte sur le modèle et ses dérivés. Numéro de version de la
   licence : **non confirmé** (la fiche du modèle sur huggingface.co n'a pas pu être lue).
 
+## 8. Groupe d'âge : 13+ retenu, « Mixed Ages » étudié pour plus tard
+
+Pages lues le 5 décembre 2026 : `age-groups` (28 oct. 2026), `publish-data-use` (2 déc. 2026),
+`publish-reference-platform-command-line-utility` (20 juil. 2026) et, sous
+`https://developers.meta.com/horizon/documentation/native/`, `ps-get-age-category-api` (28 oct. 2026) et
+`ps-entitlement-check` (21 oct. 2026).
+
+### Ce que « Teens and Adults (13+) » demande (choix de la v1)
+
+- Déclarer le groupe d'âge (tableau de bord, ou `--age-group TEENS_AND_ADULTS`) ; pas d'API Get Age Category
+  (« Not required »).
+- Comme pour tous : aucune publicité, empêcher l'usage par les moins de 10 ans, respecter les lois (COPPA, RGPD).
+  Comment une application sans compte doit « empêcher » les moins de 10 ans : **non confirmé** (la page ne le dit pas ;
+  les comptes Meta de moins de 10 ans n'existent pas).
+- **Le groupe se juge sur le contenu, pas sur la déclaration.** La page demande de considérer : « Visual content and
+  character choices », « Child-oriented activities or incentives », « Music and audio content », « Language », « Use of
+  child models, child celebrities, or celebrities who appeal to children », et ajoute : « Don't rely solely on your
+  app's IARC rating ». Sanction : « Misrepresentation may result in rejection, suspension, or removal of your app ».
+  La page conseille d'ailleurs le 13+ quand l'application n'a pas besoin de distinguer les âges
+  (`ps-get-age-category-api`). Elle ne dit rien de plus précis sur une application 13+ dont une partie du contenu
+  s'adresse à des enfants : la limite exacte est **non confirmée**.
+- Loi californienne (CDAAA), à partir du 1er janvier 2027 : pour les applications autres que « Mixed Ages », Meta
+  écrit seulement « Review CDAAA with your legal counsel to determine whether and how it applies to you ».
+  Portée pour ce projet : **non confirmée**, à faire vérifier.
+
+### Le public « Enfant » : proposition de renommage (non appliquée)
+
+Un choix « Enfant » dans le menu de départ, et la phrase d'introduction « ton public : enfants, curieux ou
+scientifiques », sont les deux signes les plus visibles d'un contenu tourné vers les enfants. Proposition :
+**« Simple »** (« Simple / Curieux / Scientifique »). Coût :
+
+| Quoi | Où | Travail |
+|---|---|---|
+| Libellé affiché | `godot/intro.gd` (ligne 1168), `godot/main.gd` (`NOMS_NIVEAUX`), `godot/menu.gd` (`NIVEAUX`, et un commentaire) | 3 mots |
+| Phrase dite par le guide | `intro_8` dans `godot/contenus.json` et `godot/voix/textes.json` | 1 phrase, donc **1 enregistrement** à refaire (sur 611) : `fabriquer-voix.js` ne refait que les textes changés, et `store.yml` le fait tout seul |
+| Documents | `store/fiche/notes-testeurs.md` (2 lignes), `LISEZ-MOI.md` (2 lignes), ce fichier | quelques lignes |
+| Inchangé | la clé interne `"enfant"` (réglages enregistrés, `contenus.json`, essais), la phrase comprise à la voix « comme à un enfant » | rien |
+
+Les essais automatiques ne lisent pas le libellé : ils devraient rester verts (à revérifier le moment venu).
+Limite : le renommage ne change pas le ton des textes de ce niveau (un conte scientifique, au tutoiement). Si un
+relecteur de Meta les juge écrits pour des enfants, il faudra les réécrire ou passer à « Mixed Ages ».
+
+### Ce que « Mixed Ages » demanderait (version ultérieure)
+
+- **API Get Age Category obligatoire** : « If your app is Mixed Ages, you must implement the Get Age Category API »
+  (`age-groups`). Délais : « Within 30 days of self-certification: Implement the API, or risk removal » ; après
+  60 jours, perte de fonctions du Platform SDK. Une phrase de la même page limite l'obligation aux applications
+  « mixed ages » qui veulent utiliser le Platform SDK ; le tableau et la « Key rule » disent « Required » sans
+  condition : retenir l'obligation.
+- **Appel** : `ovr_UserAgeCategory_Get()` (Platform SDK 56.0 ou plus, Android, Quest 2, 3, 3S et Pro). « Call the API
+  at least once per user session when the user is connected to the internet » ; l'appel ne doit pas interrompre
+  l'utilisateur.
+- **Réponses** : `CH` (10–12 ans), `TN` (13–17), `AD` (18 et plus), `UNKNOWN`. Un champ `detailed_age_category`
+  (`CHILD`, `EARLY_TEEN`, `LATE_TEEN`, `ADULT`, `UNKNOWN`) s'ajoute pour la loi californienne à partir du
+  1er janvier 2027.
+- **Selon la réponse** : `CH` — pas de fonctions sociales ni de mise en relation du Platform SDK, gérer leur absence
+  sans erreur, respecter COPPA et les lois sur les données des enfants ; `TN` — contenu adapté ; `AD` — rien de plus ;
+  `UNKNOWN` ou échec — « Do not block the user » ; on peut garder la dernière catégorie en mémoire (« You can cache
+  the user's age group as a fallback »).
+- **Data Use Checkup obligatoire** : « This is a Platform SDK feature requiring Data Use Checkup ». Fonctions à
+  demander : **User ID** et **User Age Group** (`publish-data-use`, tableau 1, ligne « User age group »). Le DUC est
+  soumis par un administrateur, fait relire la politique de confidentialité par Meta, et se **renouvelle chaque
+  année**, sous peine de retrait du store.
+- **App ID dans l'application** : le Platform SDK s'initialise avec l'identifiant de l'application
+  (`ovr_PlatformInitializeAndroidAsynchronous`, page `ps-entitlement-check`).
+- **Vérification de droits** : non exigée par les pages lues pour appeler l'API ; mais « the Horizon OS will only
+  supply your application with the current user's ID if they are entitled » (`vrc-quest-security-1`). Faut-il la
+  faire avant Get Age Category ? **Non confirmé.**
+- **Essais** : « test both locally and in production » ; des comptes de test (`test-users`) permettent d'appeler la
+  fonction avant l'approbation du DUC.
+- **Politique de confidentialité** : devrait dire que Meta fournit une catégorie d'âge, et ce que l'application en
+  fait.
+- **Depuis Godot** : l'extension « Godot Meta Toolkit » (dépôt godot-sdk-integrations/godot-meta-toolkit, maintenue
+  par W4 Games avec le soutien de Meta) expose le Platform SDK ; dernière étiquette lue : `1.0.3-stable`, pour le
+  Platform SDK v77, « requires Godot 4.3 or higher » (`README.md`, `CHANGES.md`, lus le 5 décembre 2026).
+  **Non vérifié** : qu'elle expose bien l'appel de catégorie d'âge, qu'elle marche avec Godot 4.4.1 à côté d'OpenXR
+  Vendors 4.2.2, et que le Platform SDK fonctionne sans la permission INTERNET. Rien n'a été intégré ni essayé.
+
 ## Récapitulatif des « non confirmé »
 
 1. Godot 4.4.1 comme « moteur pris en charge » (Packaging.4).
@@ -162,3 +245,6 @@ Contrôles **conseillés** (non bloquants) et écarts connus :
 6. Obligation de demander le micro à l'usage (appliqué par prudence, sans source).
 7. Version exacte de la licence CC BY-SA du modèle vocal.
 8. Durée réelle de la revue et de la vérification d'identité.
+9. Liste des prix proposés (6,99 USD présent ou non) ; seuil et délai du premier versement.
+10. Limite exacte, pour Meta, entre une application 13+ et une application au contenu tourné vers les enfants ; façon d'« empêcher » les moins de 10 ans sans compte ; portée de la loi californienne CDAAA.
+11. « Mixed Ages » depuis Godot : appel de catégorie d'âge dans Godot Meta Toolkit, compatibilité, besoin de la permission INTERNET.

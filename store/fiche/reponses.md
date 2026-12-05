@@ -2,19 +2,24 @@
 
 Les noms de champs sont ceux de la page « Add your app metadata » (lue le 5 décembre 2026). Quand la documentation
 ne donne pas la liste des valeurs proposées, la réponse est décrite en clair : choisir la valeur la plus proche.
-Les points marqués **à décider** sont à toi.
+Les points marqués **à fournir** ou **point ouvert** sont à toi.
 
 ## Groupe d'âge (obligatoire)
 
-**Recommandé : « Teens and Adults (13+) »** — valeur `TEENS_AND_ADULTS`, déjà choisie par défaut dans `store.yml`.
+**Décidé le 5 décembre 2026 : « Teens and Adults (13+) »** — valeur `TEENS_AND_ADULTS`, fixée dans `store.yml`
+(`--age-group`). Dans le tableau de bord : même choix dans la fenêtre « Age Group Self-Certification ».
 
-- « Mixed Ages » obligerait à intégrer l'API Get Age Category du Platform SDK de Meta, que le projet n'a pas.
+- C'est le choix le plus simple : ni API Get Age Category, ni Platform SDK, ni Data Use Checkup.
+- « Mixed Ages » (10–12 ans et 13+) reste possible dans une version ultérieure : ce que cela demande est relevé dans
+  `EXIGENCES.md` § 8.
 - « Children (under 13) » désigne une application faite d'abord pour les 10–12 ans : ce n'est pas le cas.
 - Dans tous les cas, Meta interdit les moins de 10 ans et la publicité.
 
-**À décider** : l'application propose un public « Enfant » (un conte scientifique). Avec un groupe d'âge 13+, ce mot
-peut faire douter un relecteur. Deux issues : le renommer (« Conte », « Découverte ») avant la soumission, ou
-l'expliquer dans les notes aux testeurs (c'est ce que fait `notes-testeurs.md`).
+**Point ouvert — le public « Enfant »** : Meta juge le groupe d'âge sur le contenu (personnages, activités, langage
+tournés vers les enfants) et peut refuser ou retirer une application dont la déclaration lui paraît inexacte
+(`age-groups`, 28 oct. 2026 ; détail dans `EXIGENCES.md` § 8). Un bouton « Enfant » dans une application déclarée 13+
+est donc un risque. Proposition, **non appliquée** : le renommer « Simple » (coût chiffré dans `EXIGENCES.md` § 8).
+En attendant, `notes-testeurs.md` explique que c'est un niveau de lecture.
 
 ## Classification IARC
 
@@ -66,11 +71,22 @@ Les deux adresses supposent que GitHub Pages publie le dossier `docs/` de la bra
 Deploy from a branch → `main`, dossier `/docs`). Si Pages publie déjà la racine du dépôt, ajouter `docs/` dans les
 adresses.
 
-## Prix — à décider
+## Prix
 
-Gratuit, ou payant à partir de 0,99 USD. Les licences des composants (voix SIWIS CC BY 4.0, modèle vocal CC BY-SA,
-Godot MIT) permettent une vente, à condition de garder les crédits de l'écran « À propos ». Payant : informations
-bancaires et fiscales à fournir à Meta (étape 4.7).
+**Décidé le 5 décembre 2026 : application payante, 6,99 USD** (prix de référence « MSRP », choisi dans l'onglet
+Pricing de la soumission). Détail des règles et sources : `EXIGENCES.md` § 4.
+
+- Pays : laisser « Default » (conversion au taux de change, mise à jour automatique), ou appliquer les prix suggérés
+  là où Meta en propose (Australie, Canada, zone euro, Japon, Corée du Sud, Royaume-Uni). Hors États-Unis et Canada,
+  le prix affiché comprend la taxe.
+- Meta garde 30 % (« unless otherwise agreed ») après les taxes ; le reste est versé en USD, chaque mois.
+- Après un changement de prix, 30 jours d'attente avant le suivant.
+- 6,99 USD figure-t-il dans la liste déroulante des prix ? **Non confirmé** (la liste n'est pas publique) : prendre la
+  valeur la plus proche sinon.
+- À fournir à Meta avant la mise en vente : informations bancaires et fiscales (étape 4.7 du plan).
+
+Les licences des composants (voix SIWIS CC BY 4.0, modèle vocal CC BY-SA, Godot MIT) permettent une vente, à
+condition de garder les crédits de l'écran « À propos ».
 
 ## Permission micro (RECORD_AUDIO) — justification demandée à la soumission
 
@@ -85,5 +101,7 @@ documentation, aucun DUC n'est alors nécessaire. Ne demander aucune fonction.
 
 ## Vérification de droits (entitlement check)
 
-Non faite, et non exigée (VRC.Quest.Security.1 est seulement conseillé). Si l'application devient payante, c'est
-la protection contre la copie que Meta recommande : elle demandera d'intégrer le Platform SDK.
+Non faite, et non exigée (VRC.Quest.Security.1 est seulement conseillé, même pour une application payante). C'est la
+protection contre la copie que Meta recommande ; elle demande d'intégrer le Platform SDK (sans Data Use Checkup pour
+la seule vérification dans l'application, d'après `documentation/native/ps-entitlement-check`, 21 oct. 2026). Écartée
+pour la v1, pour rester sans aucune fonction de plateforme ; à reconsidérer si la copie devient un problème.

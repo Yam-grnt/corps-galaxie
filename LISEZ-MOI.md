@@ -131,4 +131,5 @@ Ils figurent dans l'application (menu → Réglages → À propos) et sur la pag
    réenregistrer la voix (`node outils\fabriquer-voix.js` : une phrase nouvelle, l'explication du micro), compte
    développeur et vérification d'identité chez Meta, clé de signature et secrets GitHub (`store/SIGNATURE.md`), nom
    d'éditeur et adresse de contact dans `docs/confidentialite.html` et `docs/privacy.html`, activation de GitHub
-   Pages, essais au casque (`store/ESSAI-CASQUE.md`), images et vidéo de la fiche, prix.
+   Pages, essais au casque (`store/ESSAI-CASQUE.md`, Quest 3 et Quest 3S), images et vidéo de la fiche, informations
+   bancaires et fiscales (application payante, 6,99 USD ; groupe d'âge 13+), dépôt en privé avant la mise en vente.
