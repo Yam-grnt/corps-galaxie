@@ -33,3 +33,8 @@ class ExportVoix extends EditorExportPlugin:
 
 	func _get_android_dependencies(_platform: EditorExportPlatform, _debug: bool) -> PackedStringArray:
 		return PackedStringArray()      # plus rien à télécharger : tout est dans l'AAR
+
+	## Le store de Meta exige, pour une application immersive, le suivi de tête « required="true" » ; l'extension
+	## OpenXR Vendors 4.0.0 le déclare facultatif. Cette ligne du manifeste remplace la sienne (store/EXIGENCES.md).
+	func _get_android_manifest_element_contents(_platform: EditorExportPlatform, _debug: bool) -> String:
+		return "    <uses-feature tools:node=\"replace\" android:name=\"android.hardware.vr.headtracking\" android:required=\"true\" android:version=\"1\" />\n"
