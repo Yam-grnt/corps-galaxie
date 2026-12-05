@@ -6,20 +6,21 @@ Les points marqués **à fournir** ou **point ouvert** sont à toi.
 
 ## Groupe d'âge (obligatoire)
 
-**Décidé le 5 décembre 2026 : « Teens and Adults (13+) »** — valeur `TEENS_AND_ADULTS`, fixée dans `store.yml`
-(`--age-group`). Dans le tableau de bord : même choix dans la fenêtre « Age Group Self-Certification ».
+**Décidé le 5 décembre 2026 : « Mixed Ages »** — valeur `MIXED_AGES`, fixée dans `store.yml` (`--age-group`). Dans le
+tableau de bord : même choix dans la fenêtre « Age Group Self-Certification ».
 
-- C'est le choix le plus simple : ni API Get Age Category, ni Platform SDK, ni Data Use Checkup.
-- « Mixed Ages » (10–12 ans et 13+) reste possible dans une version ultérieure : ce que cela demande est relevé dans
-  `EXIGENCES.md` § 8.
+- « Mixed Ages » : application faite à la fois pour les 10–12 ans et pour les 13 ans et plus. Meta n'admet personne
+  en dessous de 10 ans : ne jamais écrire « pour les petits », « dès 6 ans », etc., nulle part dans la fiche.
+- Ce groupe impose l'appel **Get Age Category** : il est dans l'application (`godot/age.gd`), une fois par séance.
+  Il impose aussi un **Data Use Checkup** (plus bas) et l'App ID dans l'application (secret `META_APP_ID`).
+- Le niveau d'explication « Enfant » garde son nom ; il est proposé d'office aux comptes de 10–12 ans.
 - « Children (under 13) » désigne une application faite d'abord pour les 10–12 ans : ce n'est pas le cas.
-- Dans tous les cas, Meta interdit les moins de 10 ans et la publicité.
+- Aucune publicité, dans tous les cas.
+- Si l'application a déjà été déclarée « Teens and Adults (13+) » dans le tableau de bord : changer la déclaration
+  au même endroit. Meta demande alors de prévenir les utilisateurs et de mettre la fiche à jour (`age-groups`,
+  28 oct. 2026) ; avant toute publication, il n'y a encore personne à prévenir.
 
-**Point ouvert — le public « Enfant »** : Meta juge le groupe d'âge sur le contenu (personnages, activités, langage
-tournés vers les enfants) et peut refuser ou retirer une application dont la déclaration lui paraît inexacte
-(`age-groups`, 28 oct. 2026 ; détail dans `EXIGENCES.md` § 8). Un bouton « Enfant » dans une application déclarée 13+
-est donc un risque. Proposition, **non appliquée** : le renommer « Simple » (coût chiffré dans `EXIGENCES.md` § 8).
-En attendant, `notes-testeurs.md` explique que c'est un niveau de lecture.
+Détail et sources : `EXIGENCES.md` § 8.
 
 ## Classification IARC
 
@@ -33,9 +34,9 @@ Le questionnaire n'est pas public ; voici les faits à déclarer. Il faut aussi 
 | Drogue, alcool, tabac | aucun |
 | Jeux d'argent | aucun |
 | Échanges entre utilisateurs, contenu créé par les utilisateurs | aucun |
-| Partage de la position, de données personnelles | aucun |
+| Partage de la position, de données personnelles | aucun. L'application reçoit de Meta la tranche d'âge du compte (enfant, adolescent, adulte) ; elle ne la conserve pas et ne la transmet à personne |
 | Achats dans l'application | aucun |
-| Connexion à Internet | aucune |
+| Connexion à Internet | l'application n'ouvre aucune connexion et n'a pas la permission INTERNET ; elle interroge seulement le système du casque (Platform SDK de Meta) pour la tranche d'âge |
 
 ## Catégorie et genre
 
@@ -52,7 +53,7 @@ Le questionnaire n'est pas public ; voici les faits à déclarer. Il faut aussi 
 | Supported Player Modes | debout et assis (à confirmer au casque, voir `ESSAI-CASQUE.md` § 6) ; pas besoin d'espace libre |
 | Play Area | sur place |
 | Comfort Level | le plus confortable : aucun déplacement artificiel de l'utilisateur ; ce sont les objets qui viennent à lui. Valeurs exactes du champ : non confirmées |
-| Internet Connection | non requise |
+| Internet Connection | non requise (sans connexion, la tranche d'âge reste inconnue : l'application propose alors « Enfant » à qui n'a encore rien choisi) |
 | Subscription | non |
 | Social Features | aucune |
 | Supported Languages in App | français |
@@ -91,17 +92,34 @@ condition de garder les crédits de l'écran « À propos ».
 ## Permission micro (RECORD_AUDIO) — justification demandée à la soumission
 
 ```
-The microphone is used only for the optional voice guide: the user presses "Parler" (Speak) and can then ask for an organ or a tour by voice (in French). Speech recognition runs entirely on the device (embedded sherpa-onnx model). Audio is never recorded, stored or sent anywhere; the app has no INTERNET permission. Before the system prompt, the guide explains why the microphone is needed. If the user denies the permission, the app says so and everything stays usable with buttons.
+The microphone is used only for the optional voice guide: the user presses "Parler" (Speak) and can then ask for an organ or a tour by voice (in French). Speech recognition runs entirely on the device (embedded sherpa-onnx model). Audio is never recorded, stored or sent anywhere; the app has no INTERNET permission and no social or voice-chat feature. Before the system prompt, the guide explains why the microphone is needed. If the user denies the permission, the app says so and everything stays usable with buttons.
 ```
 
 ## Déclaration d'usage des données (Data Use Checkup)
 
-Aucune fonction du Platform SDK n'est utilisée (ni identifiant d'utilisateur, ni profil, ni achats) : selon la
-documentation, aucun DUC n'est alors nécessaire. Ne demander aucune fonction.
+**Nécessaire** depuis le passage à « Mixed Ages ». Demander deux fonctions, et aucune autre (`publish-data-use`,
+tableau 1, ligne « User age group », 2 déc. 2026) : **User ID** et **User Age Group**. À renouveler chaque année.
+La liste « Usage » proposée par le formulaire n'est pas publique : choisir ce qui correspond aux textes ci-dessous.
+
+User Age Group — description :
+
+```
+At launch, the app calls the Get Age Category API once per session, as required for Mixed Ages apps. The result is used for a single purpose: choosing which reading level is preselected in the start menu ("Enfant", a simpler narration, for child accounts aged 10-12 or when no answer is available; the user's previous choice otherwise). The user can always pick another level. The age category is kept in memory for the session only. It is never stored, logged, sent to any server or shared with anyone. The app has no social feature, no ads and no in-app purchase.
+```
+
+User ID — description :
+
+```
+Requested only because the User Age Group feature requires it (Data Use Checkup, Table 1). The app never reads, displays, stores or transmits the user ID or any profile information. The only Platform SDK calls are platform initialization, the entitlement check and Get Age Category.
+```
+
+Questions sur le traitement des données (posées avec le DUC ; leur liste n'a pas été relue : **non confirmé**). Faits
+à déclarer : aucune donnée d'utilisateur n'est conservée ni envoyée hors du casque ; aucun serveur, aucun
+sous-traitant, aucun partage ; rien à supprimer côté éditeur.
 
 ## Vérification de droits (entitlement check)
 
-Non faite, et non exigée (VRC.Quest.Security.1 est seulement conseillé, même pour une application payante). C'est la
-protection contre la copie que Meta recommande ; elle demande d'intégrer le Platform SDK (sans Data Use Checkup pour
-la seule vérification dans l'application, d'après `documentation/native/ps-entitlement-check`, 21 oct. 2026). Écartée
-pour la v1, pour rester sans aucune fonction de plateforme ; à reconsidérer si la copie devient un problème.
+Faite au lancement, parce que Meta la demande à toute application qui se sert du Platform SDK
+(`documentation/native/ps-requirements`, 10 oct. 2026). Elle ne demande ni connexion ni Data Use Checkup. Son
+résultat est noté **sans conséquence** : un échec ne ferme pas l'application. En faire une protection contre la
+copie (message, puis fermeture) est possible plus tard, une fois l'appel essayé au casque : à décider.

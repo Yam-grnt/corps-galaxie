@@ -1,5 +1,8 @@
 # Textes de la fiche — français
 
+Groupe d'âge « Mixed Ages » : la fiche s'adresse à tous à partir de 10 ans. Ne jamais y viser des enfants plus jeunes
+(« pour les petits », « dès 6 ans »…) : Meta ne les admet pas (`store/EXIGENCES.md` § 8).
+
 À copier dans le tableau de bord (App Submissions → App Metadata → Name). Limites relues le 5 décembre 2026
 (`store/EXIGENCES.md`, § 5) : nom 40 caractères, description courte 500, description longue 1500. Les blocs
 ci-dessous les respectent (`outils/verifier-fiche.py` le contrôle).
@@ -25,10 +28,10 @@ Devant toi, un corps humain grandeur nature, dessiné en points de lumière comm
 • Un guide vocal embarqué : « montre-moi le cœur », « c'est quoi ? », « montre le sang », « lance la visite de la digestion ». Ta voix est comprise dans le casque ; rien n'est enregistré ni envoyé.
 • Sept visites racontées : le sommeil, le sang, les nerfs, l'oxygène, la digestion, les défenses, les échelles.
 • Des filtres pour ne voir qu'un système (squelette, muscles, hormones…), avec l'animation des flux.
-• Trois niveaux d'explication : un conte scientifique pour les plus jeunes, un texte clair pour les curieux, le détail des mécanismes pour les scientifiques.
+• Trois niveaux d'explication : un conte scientifique pour les enfants dès 10 ans, un texte clair pour les curieux, le détail des mécanismes pour les scientifiques.
 • Avec les mains ou les manettes : viser, saisir, tourner, agrandir à deux mains.
 • Réalité mixte : le corps apparaît dans ta pièce.
-• Aucun compte, aucune publicité, aucune connexion.
+• Aucun compte à créer, aucune publicité, aucun achat intégré ; fonctionne sans connexion.
 
 Une expérience artistique et scientifique : les couleurs sont fausses, les formes et les échelles simplifiées, et chaque fiche le rappelle. Contenu éducatif, qui ne remplace pas un avis médical.
 

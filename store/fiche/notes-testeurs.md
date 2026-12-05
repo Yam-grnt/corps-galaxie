@@ -3,9 +3,11 @@
 À coller dans le champ de notes destiné à l'équipe de revue (en anglais). La traduction suit, pour toi.
 
 ```
-Le corps galaxie — a life-size human body made of points of light, explored from the whole body down to quarks, with a voice guide. Single user, offline. The app is in French only.
+Le corps galaxie — a life-size human body made of points of light, explored from the whole body down to quarks, with a voice guide. Single user, works offline. The app is in French only.
 
-No account, no login, no network: the app has no INTERNET permission. Nothing to configure.
+No account to create, no login: nothing to configure. The app has no INTERNET permission and opens no network connection itself.
+
+Age group: Mixed Ages. At launch the app initializes the Platform SDK, performs the entitlement check and calls the Get Age Category API once per session, in the background. The result only sets which audience is preselected in the start menu: "Enfant" for a child account (10-12), or when no answer is available and the user has never chosen; otherwise the user's previous choice ("Curieux" by default). The user can always pick another one. The age category is never stored or sent anywhere. If the call fails or the headset is offline, nothing is blocked. The app has no social feature, no ads and no in-app purchase.
 
 5-minute walkthrough
 1. Launch. A short waiting message appears (3 s at most), then an intro animation; it can be skipped with the "Passer l'introduction" button.
@@ -23,7 +25,7 @@ Microphone (optional)
 - Voice commands are in French, for example: "montre-moi un neurone", "montre le sang", "lance la visite de la digestion", "recentre", "retour".
 
 Notes
-- "Enfant" is a reading level (a simpler narration of the same content), not a children's mode; the app is certified Teens and Adults (13+).
+- "Enfant" is a reading level (a simpler narration of the same content, written for children aged 10 and up); "Curieux" and "Scientifique" are the two others. All three show the same scenes.
 - Educational content shown in false colours with simplified shapes; it gives no medical advice. The reproductive system appears among the organs, in schematic form (points of light).
 - Works standing or seated, in place. No artificial locomotion.
 ```
@@ -31,8 +33,15 @@ Notes
 ## Traduction
 
 Le corps galaxie : un corps humain grandeur nature en points de lumière, exploré du corps entier jusqu'aux quarks,
-avec un guide vocal. Un seul utilisateur, hors ligne, en français seulement. Aucun compte, aucun réseau (pas de
-permission INTERNET).
+avec un guide vocal. Un seul utilisateur, fonctionne hors ligne, en français seulement. Aucun compte à créer ; pas de
+permission INTERNET, l'application n'ouvre aucune connexion elle-même.
+
+Groupe d'âge : « Mixed Ages ». Au lancement, l'application initialise le Platform SDK, fait la vérification de
+droits et appelle Get Age Category une fois par séance, en arrière-plan. La réponse ne sert qu'à présélectionner le
+public du menu de départ : « Enfant » pour un compte d'enfant (10–12 ans), ou faute de réponse si l'utilisateur n'a
+jamais choisi ; sinon son choix précédent (« Curieux » par défaut). Il peut toujours en changer. La tranche d'âge
+n'est ni conservée ni envoyée. En cas d'échec ou hors ligne, rien n'est bloqué. Ni fonction sociale, ni publicité,
+ni achat intégré.
 
 Parcours en cinq minutes : lancement (message d'attente de 3 s au plus, puis animation qu'on peut passer) ; menu de
 départ (corps, public, Démarrer) ; viser et cliquer pour faire venir un élément ; saisir, agrandir et tourner à deux
@@ -43,6 +52,7 @@ Micro, facultatif : « Parler » ou bouton A ; le guide explique pourquoi avant 
 casque, rien n'est enregistré ni envoyé ; en cas de refus, tout reste utilisable avec les boutons. Exemples de
 commandes.
 
-Remarques : « Enfant » est un niveau de lecture, pas un mode pour enfants (application déclarée 13+) ; contenu
+Remarques : « Enfant » est un niveau de lecture (le même contenu raconté plus simplement, pour les enfants dès
+10 ans), les trois niveaux montrent les mêmes scènes ; contenu
 éducatif en fausses couleurs, sans avis médical ; l'appareil reproducteur figure parmi les organes, de façon
 schématique ; utilisable debout ou assis, sur place.

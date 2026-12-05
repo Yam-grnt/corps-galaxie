@@ -24,10 +24,10 @@ In front of you stands a life-size human body drawn in points of light, like a g
 • A built-in voice guide that understands spoken French. Your voice is processed on the headset; nothing is recorded or sent.
 • Seven narrated tours: sleep, blood, nerves, oxygen, digestion, defences, scales.
 • Filters to show a single system (skeleton, muscles, hormones…), with animated flows.
-• Three levels of explanation: a science tale for younger visitors, a clear text for the curious, detailed mechanisms for scientists.
+• Three levels of explanation: a science tale for children aged 10 and up, a clear text for the curious, detailed mechanisms for scientists.
 • Hands or controllers: aim, grab, turn, enlarge with both hands.
 • Mixed reality: the body appears in your room.
-• No account, no ads, no connection.
+• No account to create, no ads, no in-app purchases; works offline.
 
 An artistic and scientific experience: colours are false, shapes and scales are simplified, and every card says so. Educational content; it does not replace medical advice.
 
