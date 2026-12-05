@@ -5,7 +5,9 @@
 #   CLE_STORE_BASE64      le fichier de la clé de signature, encodé en base 64
 #   CLE_STORE_MOTDEPASSE  son mot de passe
 #   CLE_STORE_ALIAS       le nom de la clé dans ce fichier
-#   META_APP_ID, META_APP_SECRET   facultatifs : sans eux, l'APK est fabriqué mais pas envoyé
+#   META_APP_ID, META_APP_SECRET   sans eux, l'APK est fabriqué mais pas envoyé. META_APP_ID est aussi inscrit dans
+#                         l'application : sans lui, elle ne demande pas la tranche d'âge à Meta, ce que le groupe
+#                         « Mixed Ages » impose (store/EXIGENCES.md § 8). Un APK fabriqué sans lui ne doit pas être soumis.
 # La clé n'est jamais écrite dans le dépôt ; le fichier temporaire est effacé à la fin.
 name: Fabriquer la version du store
 
@@ -36,10 +38,15 @@ env:
   GODOT: 4.4.1
   # 4.2.2 : première version qui déclare le Quest 3S et qui corrige les plantages sous Godot 4.4 (store/EXIGENCES.md § 7)
   EXTENSION_XR: 4.2.2-stable
-  # Groupe d'âge déclaré à Meta : « Teens and Adults (13+) ». Valeurs admises par ovr-platform-util : TEENS_AND_ADULTS,
-  # MIXED_AGES, CHILDREN (page publish-reference-platform-command-line-utility, lue le 5 décembre 2026).
-  # Ne pas le changer ici seulement : MIXED_AGES impose l'API Get Age Category (store/EXIGENCES.md § 8).
-  GROUPE_AGE: TEENS_AND_ADULTS
+  # Extension Godot Meta Toolkit : le Platform SDK de Meta (v77), pour l'appel Get Age Category. L'archive est
+  # contrôlée par son empreinte SHA-256, relevée le 5 décembre 2026 (store/EXIGENCES.md § 8).
+  EXTENSION_META: 1.0.3-stable
+  EXTENSION_META_SHA256: cbd23eb9c0ce6868570aa43a674688d749bafeab6b38027f5a588bb21b27d879
+  # Groupe d'âge déclaré à Meta : « Mixed Ages » (10 ans et plus). Valeurs admises par ovr-platform-util :
+  # « --age-group {TEENS_AND_ADULTS|MIXED_AGES|CHILDREN} » (page publish-reference-platform-command-line-utility du
+  # 20 juillet 2026 et page age-groups du 28 octobre 2026, lues le 5 décembre 2026).
+  # MIXED_AGES impose l'API Get Age Category : godot/age.gd, avec l'identifiant de l'application (META_APP_ID).
+  GROUPE_AGE: MIXED_AGES
   PIPER_VERSION: 2023.11.14-2
   VOIX_URL: https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium
 
@@ -104,6 +111,19 @@ jobs:
           mkdir -p godot/addons
           cp -r extension/asset/addons/godotopenxrvendors godot/addons/
 
+      # Comme l'extension OpenXR, celle-ci n'est pas dans le dépôt. Son option d'export « meta_toolkit/enable_meta_toolkit »
+      # reste à faux dans le préréglage « Store » : activée, elle ramènerait le niveau d'API visé à 32 ; même désactivée,
+      # sa bibliothèque Android est jointe à l'APK (verifier-apk.sh le contrôle).
+      - name: Ajouter l'extension du Platform SDK de Meta
+        run: |
+          curl -fsSL -o extension-meta.zip "https://github.com/godot-sdk-integrations/godot-meta-toolkit/releases/download/${EXTENSION_META}/godotmetatoolkitaddon.zip"
+          if ! echo "${EXTENSION_META_SHA256}  extension-meta.zip" | sha256sum -c -; then
+            echo "::error::L'archive de l'extension Godot Meta Toolkit ${EXTENSION_META} n'a plus l'empreinte attendue. Ne pas continuer sans avoir vérifié pourquoi (store/EXIGENCES.md § 8)."
+            exit 1
+          fi
+          unzip -q extension-meta.zip -d extension-meta
+          cp -r extension-meta/asset/addons/godot_meta_toolkit godot/addons/
+
       # Les enregistrements de la voix (390 Mo) ne sont pas dans le dépôt : on les refait ici, avec la même voix,
       # à partir de godot/voix/textes.json. Ils sont gardés d'une fois sur l'autre tant que les textes ne changent pas.
       - name: Retrouver les enregistrements de la voix déjà faits
@@ -144,6 +164,26 @@ jobs:
           godot --headless --import || true
           godot --headless --xr-mode off -- --essai
           godot --headless --xr-mode off -s ../outils/essai-guide.gd
+
+      # L'identifiant de l'application n'est pas un secret (il figure dans l'APK), mais il reste hors du dépôt.
+      # Il est inscrit après les essais, qui tournent donc avec le réglage vide du dépôt.
+      - name: Inscrire l'identifiant de l'application Meta dans le projet
+        env:
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+        run: |
+          if [ -z "$META_APP_ID" ]; then
+            echo "::warning::META_APP_ID absent : cet APK ne demandera pas la tranche d'âge à Meta. Il peut servir à un essai, mais ne doit pas être soumis au store dans le groupe « Mixed Ages »."
+            exit 0
+          fi
+          if ! echo "$META_APP_ID" | grep -Eq '^[0-9]+$'; then
+            echo "::error::META_APP_ID doit être un nombre (tableau de bord → Development → API → App ID)."
+            exit 1
+          fi
+          sed -i 's|^meta/id_application=.*|meta/id_application="'"$META_APP_ID"'"|' godot/project.godot
+          if ! grep -Eq '^meta/id_application="[0-9]+"$' godot/project.godot; then
+            echo "::error::Le réglage meta/id_application est introuvable dans godot/project.godot."
+            exit 1
+          fi
 
       - name: Fabriquer et signer l'APK de publication
         working-directory: godot

@@ -28,7 +28,10 @@ echo "$badge" | grep -q "^targetSdkVersion:'34'" || echec "il ne vise pas le niv
 echo "$badge" | grep -Eq "^sdkVersion:'(29|3[0-4])'" || echec "son niveau d'API minimal n'est pas entre 29 et 34"
 echo "$badge" | grep -q "^native-code: 'arm64-v8a'$" || echec "il ne contient pas uniquement du code 64 bits (arm64-v8a)"
 echo "$badge" | grep -Eq "(^| )uses-feature: name='android.hardware.vr.headtracking'" || echec "le suivi de tête n'est pas déclaré obligatoire"
-if echo "$badge" | grep -q "name='android.permission.INTERNET'"; then echec "il demande la permission INTERNET (la version 1 est sans connexion)"; fi
+# permissions : le micro, et celles que l'extension OpenXR ajoute pour les mains et la réalité mixte. Pas INTERNET :
+# la version 1 n'ouvre aucune connexion elle-même (la tranche d'âge est demandée au système du casque — store/EXIGENCES.md § 8).
+if echo "$badge" | grep -q "name='android.permission.INTERNET'"; then echec "il demande la permission INTERNET (la version 1 n'ouvre aucune connexion)"; fi
+echo "$badge" | grep -q "name='android.permission.RECORD_AUDIO'" || echec "la permission du micro (RECORD_AUDIO) manque"
 
 manifeste="$("$outils/aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
 echo "$manifeste" | grep -q "excludeFromRecents.*=true" || echec "l'activité de lancement n'est pas retirée des applications récentes"
@@ -37,5 +40,13 @@ echo "$manifeste" | grep -q "com.oculus.intent.category.VR" || echec "la catégo
 appareils="$(echo "$manifeste" | grep -A1 "com.oculus.supportedDevices" | grep -o '"[a-z0-9|]*"' | head -1 | tr -d '"')"
 echo "Appareils déclarés : $appareils"
 [ "$appareils" = "quest3|quest3s" ] || echec "com.oculus.supportedDevices vaut « $appareils » au lieu de « quest3|quest3s »"
+
+
+# Platform SDK de Meta (groupe d'âge « Mixed Ages » : appel Get Age Category) : extension Godot Meta Toolkit et son chargeur
+contenu="$(unzip -l "$apk")"
+for bibliotheque in libgodot_meta_toolkit.so libovrplatformloader.so; do
+  echo "$contenu" | grep -q "lib/arm64-v8a/$bibliotheque" || echec "la bibliothèque $bibliotheque manque : l'application ne pourrait pas demander la tranche d'âge"
+done
+echo "$manifeste" | grep -q "org.godotengine.plugin.v2.GodotMetaToolkit" || echec "l'extension Godot Meta Toolkit n'est pas déclarée dans le manifeste"
 
 echo "APK conforme aux règles de paquet relevées."

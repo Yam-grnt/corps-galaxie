@@ -7,6 +7,8 @@ godot/build/
 godot/android/
 # extension OpenXR Vendors : téléchargée par les flux de fabrication, jamais commitée
 godot/addons/godotopenxrvendors/
+# extension Godot Meta Toolkit (Platform SDK de Meta) : téléchargée par store.yml, jamais commitée
+godot/addons/godot_meta_toolkit/
 godot/.godot/
 *.apk
 essai-voix.wav
