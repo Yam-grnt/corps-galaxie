@@ -72,7 +72,8 @@ La publication « APK de test » (`apk.yml`, clé de test) est publique elle aus
 avant la mise en vente.
 
 La chaîne vérifie elle-même l'APK (`outils/verifier-apk.sh`) : signature au schéma v2, clé qui n'est pas celle de
-test, non débogable, 64 bits, niveaux d'API, suivi de tête obligatoire, pas de permission INTERNET, moins de 1 Go.
+test, non débogable, 64 bits, niveaux d'API, suivi de tête obligatoire, pas de permission INTERNET, bibliothèques du
+Platform SDK de Meta présentes (tranche d'âge, groupe « Mixed Ages »), moins de 1 Go.
 
 ## 5. Contrôler à la main (facultatif)
 

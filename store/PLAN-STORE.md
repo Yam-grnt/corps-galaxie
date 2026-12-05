@@ -15,16 +15,18 @@ officielle (developers.meta.com) avant d'être appliquées ; l'agent note la dat
 
 ## Décision de départ : une première version sans connexion
 
-La v1 du store sort **sans le guide en ligne** : pas de permission INTERNET, rien ne quitte le casque.
-Raisons : le relais n'a jamais été essayé contre l'API réelle, l'identifiant du casque part en clair, le public
-« Enfant » imposerait un consentement parental, et la déclaration de données à Meta devient triviale.
+La v1 du store sort **sans le guide en ligne** : pas de permission INTERNET, l'application n'ouvre aucune connexion.
+Raisons : le relais n'a jamais été essayé contre l'API réelle, l'identifiant du casque part en clair, et le public
+« Enfant » imposerait un consentement parental.
 Le guide local (260 phrases comprises sur 260) reste. Le guide en ligne revient dans une version 1.1.
 
 Confirmé le 5 décembre 2026, avec trois autres décisions :
 
 - **application payante, 6,99 USD** (voir 4.7 et 6.1) ;
-- **groupe d'âge « Teens and Adults (13+) »** : le plus simple à faire accepter, sans Platform SDK ni Data Use
-  Checkup. « Mixed Ages » a été étudié et écarté pour la v1 (`store/EXIGENCES.md` § 8) ;
+- **groupe d'âge « Mixed Ages »** (tous les âges admis par Meta : 10 ans et plus), décidé le même jour à la place de
+  « Teens and Adults (13+) ». Le niveau « Enfant » garde son nom. Conséquences (`store/EXIGENCES.md` § 8) :
+  l'application demande à Meta la tranche d'âge du compte (Platform SDK, étape 2.11), un Data Use Checkup devient
+  nécessaire (4.4), et l'identifiant de l'application doit exister avant la fabrication (4.3, 4.6) ;
 - **Quest 3 et Quest 3S** visés (extension OpenXR Vendors 4.2.2) ; Quest 2 et Quest Pro seulement après un essai sur
   ce matériel.
 
@@ -80,6 +82,12 @@ des articulations de la main, attribution du clic au bon pointeur.
   partagée, fil de calcul réutilisé, clé de calcul moins sensible aux micro-mouvements de la tête. Mesure
   réelle en phase 5.
 
+- **2.11 Tranche d'âge du compte (« Mixed Ages »)** : extension Godot Meta Toolkit 1.0.3 ajoutée par `store.yml`
+  (jamais commitée) ; `godot/age.gd` initialise le Platform SDK avec l'identifiant de l'application, puis appelle
+  Get Age Category une fois par séance, sans rien bloquer. La réponse ne sert qu'à présélectionner le public du menu
+  de départ (« Enfant » pour un compte de 10–12 ans, ou faute de réponse) ; elle n'est ni enregistrée ni transmise.
+  Sans identifiant, hors casque et pendant les essais, rien n'est appelé. Fait ; reste à essayer au casque (5.2).
+
 ## Phase 3 — Préparer la fiche du store [AGENT]
 
 Tout est rédigé dans `store/fiche/`, prêt à copier dans le tableau de bord.
@@ -108,16 +116,26 @@ ordinateur n'est relié à cette session.
   verification ». Sans société, choisir la vérification de l'administrateur (pièce d'identité). Obligatoire
   avant toute publication. **[META]** délai de réponse variable.
 - **4.3 Créer l'application** : « Create New App », plateforme Meta Horizon OS, nom « Le corps galaxie ».
-  Noter l'identifiant de l'application (App ID).
-- **4.4 Déclaration d'usage des données** (« Data Use Checkup ») : rien à faire. La v1 n'utilise aucune fonction du
-  Platform SDK (groupe d'âge 13+, pas de vérification de droits) : ne demander aucune fonction. Coller seulement
-  l'adresse de la politique de confidentialité dans la fiche.
+  Noter l'identifiant de l'application (**App ID**, tableau de bord → Development → API) : l'application en a besoin
+  pour demander la tranche d'âge, il doit donc être déposé dans les secrets (4.6) **avant** la première fabrication.
+- **4.4 Déclaration d'usage des données** (« Data Use Checkup », DUC) : **nécessaire**. Tableau de bord → fiche de
+  l'application → Data Use Checkup ; demander deux fonctions, et seulement celles-là : **« User ID »** et
+  **« User Age Group »** (textes prêts dans `store/fiche/reponses.md`). Il faut le rôle d'administrateur. Meta relit
+  la politique de confidentialité à cette occasion : publier d'abord `docs/` (GitHub Pages) avec ton nom d'éditeur et
+  ton adresse de contact, et coller son adresse dans la fiche.
+  - Avant la première soumission à la revue, la demande est approuvée automatiquement ; ensuite, toute nouvelle
+    demande attend une revue. Faire donc le DUC **avant** de soumettre, et le relire juste avant.
+  - **À renouveler chaque année** (« Submit Recertification »), sinon l'application est retirée du store. À noter
+    dans ton agenda le jour de l'approbation.
+  - Si le tableau de bord refuse le DUC tant qu'aucune version n'a été envoyée (**non confirmé**) : lancer d'abord
+    `store.yml` (5.1), puis revenir ici. En attendant, l'appel échoue sans gêner l'utilisateur.
 - **4.5 Clé de signature** : la créer sur ton PC en suivant `store/SIGNATURE.md`, la garder en deux copies
   hors du dépôt, puis déposer les trois secrets dans GitHub (Settings → Secrets and variables → Actions).
   Une clé perdue interdit toute mise à jour.
 - **4.6 Secrets d'envoi** : déposer `META_APP_ID` et `META_APP_SECRET` (tableau de bord → API) dans les
-  secrets GitHub, pour que la chaîne envoie les versions toute seule. Avant le premier lancement de `store.yml` :
-  **dépôt privé** (l'APK d'une application payante ne doit pas être téléchargeable), voir `store/SIGNATURE.md`.
+  secrets GitHub, pour que la chaîne envoie les versions toute seule. `META_APP_ID` est aussi inscrit dans
+  l'application par la chaîne : sans lui, l'APK fabriqué ne demande pas la tranche d'âge et ne doit pas être soumis.
+  Avant le premier lancement de `store.yml` : **dépôt privé** (l'APK d'une application payante ne doit pas être téléchargeable), voir `store/SIGNATURE.md`.
 - **4.7 Informations financières** : **nécessaires** (application payante). Tableau de bord → Team → Payment
   Information → Add Payment Information : pays et type d'entité, nom, adresse, numéro fiscal, date de naissance du
   titulaire, compte bancaire **au même nom que le compte développeur**, formulaire fiscal américain (W-8BEN pour un
@@ -125,11 +143,14 @@ ordinateur n'est relié à cette session.
 
 ## Phase 5 — Essais au casque [YAM], corrections [AGENT]
 
-- **5.1** Lancer le flux `store.yml` : la version part sur le canal ALPHA. T'inviter comme testeur, installer
-  depuis le store sur le Quest 3, et sur un **Quest 3S** (le tien ou un prêt : il est déclaré, il doit être essayé).
+- **5.1** Lancer le flux `store.yml` : la version part sur le canal ALPHA, déclarée « Mixed Ages ». T'inviter comme
+  testeur, installer depuis le store sur le Quest 3, et sur un **Quest 3S** (le tien ou un prêt : il est déclaré, il
+  doit être essayé). C'est le premier export Android avec l'extension du Platform SDK : si le flux échoue à l'étape
+  « Fabriquer » ou « Vérifier l'APK », me rapporter le message.
 - **5.2 Liste d'essai** fournie dans `store/ESSAI-CASQUE.md` : fréquence d'images (outil OVR Metrics),
   mains, manettes, menu de paume, réalité mixte, micro, pause et reprise, bouton Meta, sortie de
-  l'application, vingt minutes d'usage sans chauffe ni chute d'images.
+  l'application, vingt minutes d'usage sans chauffe ni chute d'images, et la **tranche d'âge** (§ 13 : compte adulte,
+  compte de test enfant, casque hors ligne).
 - **5.3** Tu me rapportes ce qui échoue ; je corrige ; nouvel envoi. On répète jusqu'à une liste verte.
 - **5.4** Captures d'écran et vidéo de présentation, prises au casque aux formats de 3.3.
 - **5.5 Relecture humaine** des textes scientifiques signalés comme douteux (`science/validation.md`).
@@ -137,7 +158,8 @@ ordinateur n'est relié à cette session.
 ## Phase 6 — Soumission et publication
 
 - **6.1 [YAM]** Remplir la fiche avec les textes de `store/fiche/`, téléverser les images, répondre au
-  questionnaire d'âge, déclarer le groupe d'âge « Teens and Adults (13+) », choisir les pays et le prix : 6,99 USD.
+  questionnaire d'âge, déclarer le groupe d'âge **« Mixed Ages »** (fenêtre « Age Group Self-Certification »), relire
+  le Data Use Checkup (4.4), choisir les pays et le prix : 6,99 USD.
 - **6.2 [YAM]** Passer la version du canal ALPHA au canal de production, puis « Submit for review ».
 - **6.3 [META]** Revue technique et de contenu. En cas de refus, Meta cite le contrôle échoué.
 - **6.4 [AGENT]** Corriger le point refusé, nouvel envoi, nouvelle soumission.
@@ -145,6 +167,8 @@ ordinateur n'est relié à cette session.
 
 ## Après la publication
 
+- Chaque année : renouveler le Data Use Checkup (4.4). Avant le 1er janvier 2027 : faire vérifier ce que la loi
+  californienne (CDAAA) demande de plus (`store/EXIGENCES.md` § 8).
 - Version 1.1 : guide en ligne (relais essayé pour de bon, HTTPS, identifiant aléatoire par installation,
   consentement, quotas durables, politique de confidentialité mise à jour, déclaration de données refaite).
 - Corrections du modèle 3D partagé avec la version web (muscle lisse, nombre d'atomes des molécules).
@@ -155,6 +179,16 @@ ordinateur n'est relié à cette session.
 2. Le nom d'éditeur à afficher sur le store et une adresse de contact publique pour la politique de
    confidentialité.
 3. ~~Gratuit ou payant, et à quel prix.~~ Payant, 6,99 USD.
-4. Les étapes 4.1 à 4.7, une fois la phase 2 poussée ; le dépôt en privé avant le premier lancement de `store.yml`.
-5. Ta décision sur le nom du public « Enfant » (proposition : « Simple », `store/EXIGENCES.md` § 8).
-6. Un essai sur un Quest 3S.
+4. ~~Le groupe d'âge et le nom du public « Enfant ».~~ « Mixed Ages » ; « Enfant » garde son nom.
+5. Les étapes de la phase 4, dans cet ordre :
+   1. compte développeur et vérification de l'organisation (4.1, 4.2) ;
+   2. créer l'application et noter son **App ID** (4.3) ;
+   3. nom d'éditeur et adresse de contact dans les deux pages de confidentialité, GitHub Pages activé (point 2) ;
+   4. Data Use Checkup : « User ID » et « User Age Group » (4.4) ;
+   5. clé de signature et ses trois secrets (4.5) ;
+   6. secrets `META_APP_ID` et `META_APP_SECRET`, dépôt en privé (4.6) ;
+   7. informations financières (4.7) — peut se faire en parallèle ;
+   8. seulement alors, lancer `store.yml` (5.1).
+6. Les essais au casque, dont la tranche d'âge (`store/ESSAI-CASQUE.md` § 13), sur un Quest 3 et un Quest 3S.
+7. Faire relire par un juriste ce que COPPA et la loi californienne imposent pour les 10–12 ans
+   (`store/EXIGENCES.md` § 8 : non confirmé).

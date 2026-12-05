@@ -22,6 +22,7 @@ images perdues, niveaux de processeur et de carte graphique, température.
 - [ ] Le message d'attente disparaît au plus tard après 3 s, même en bougeant la tête.
 - [ ] L'introduction se passe avec « Passer l'introduction ».
 - [ ] Deuxième lancement : les choix du premier (corps, public, nom du guide) sont retrouvés (Functional.4).
+      Exception voulue : sur un compte d'enfant (10–12 ans), le public revient à « Enfant » (§ 13).
 
 ## 2. Fréquence d'images (Performance.1) — le point le plus risqué
 
@@ -120,7 +121,38 @@ l'échelle de rendu si OVR Metrics l'affiche (85 % conseillés, Performance.4).
 
 ## 12. Plusieurs comptes (Functional.12)
 
-- [ ] Si le casque a un second compte : l'application s'y lance et garde des réglages distincts.
+- [ ] Si le casque a un second compte : l'application s'y lance et garde des réglages distincts ; la tranche d'âge
+      suit le compte du moment (§ 13).
+
+## 13. Tranche d'âge du compte (« Mixed Ages ») — jamais essayé sans casque
+
+L'application demande à Meta, une fois par lancement, la tranche d'âge du compte ; la réponse ne change que le
+public présélectionné au menu de départ. Cela ne marche qu'avec la version installée **depuis le store** (ou un
+compte de ton organisation), fabriquée avec le secret `META_APP_ID`, et une fois le Data Use Checkup demandé
+(`PLAN-STORE.md`, 4.4). Les comptes de test se créent dans le tableau de bord (Development → Test Users) ; Meta dit
+qu'ils peuvent appeler la fonction avant l'approbation du DUC. Peut-on donner 10–12 ans à un compte de test ?
+**Non confirmé** : sinon, le premier point reste à essayer avec un vrai compte d'enfant.
+
+Avant chaque essai, pour repartir de zéro : désinstaller puis réinstaller l'application (cela efface les réglages).
+
+- [ ] Compte d'enfant (10–12 ans), casque connecté : au menu de départ, « Enfant » est présélectionné. Choisir
+      « Curieux », démarrer, quitter, relancer : « Enfant » est de nouveau présélectionné (c'est voulu), et on peut
+      toujours en changer.
+- [ ] Compte adulte, casque connecté, première installation : « Curieux » est présélectionné quand le menu de départ
+      s'ouvre. S'il affiche « Enfant », noter si cela change tout seul pendant que le menu est ouvert.
+- [ ] Compte adulte, **Wi-Fi coupé**, première installation : l'application se lance normalement, « Enfant » est
+      présélectionné, rien n'est bloqué, aucun message d'erreur.
+- [ ] Compte adulte ayant déjà choisi « Scientifique », Wi-Fi coupé : « Scientifique » reste présélectionné.
+- [ ] Dans tous les cas : aucun écran de Meta, aucune fenêtre, aucun retard visible au lancement (les 4 s de
+      Performance.3 tiennent toujours).
+- [ ] Quest 3S : refaire les deux premiers points.
+- [ ] Si un ordinateur est branché (`adb logcat -s godot`) : relever une éventuelle ligne « Tranche d'âge : pas de
+      réponse de Meta (…) » et me la donner telle quelle. Elle dit pourquoi l'appel a échoué (Data Use Checkup pas
+      encore accordé, version non obtenue sur le store, ou permission INTERNET manquante). L'application n'écrit
+      jamais la tranche d'âge elle-même dans ce journal.
+
+Si l'appel n'aboutit jamais alors que le DUC est accordé et le casque connecté, la cause probable est l'absence de la
+permission INTERNET (`EXIGENCES.md` § 8, point non confirmé) : me le dire, la correction tient en deux lignes.
 
 ## À me rapporter
 

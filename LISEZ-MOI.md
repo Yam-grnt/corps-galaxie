@@ -26,7 +26,11 @@ Godot 4.4.1 (OpenXR), conçu pour être porté sur d'autres casques.
   « lance la visite de la digestion », « recentre »… La voix est comprise dans le casque : rien n'est enregistré,
   rien n'en sort. Le micro n'est demandé qu'à l'usage, après une phrase qui dit pourquoi.
 - **Trois publics** : un conte scientifique pour les enfants, un texte précis et élégant pour les curieux, le détail des
-  mécanismes pour les scientifiques.
+  mécanismes pour les scientifiques. Sur le store, l'application est déclarée « Mixed Ages » : tous les âges que Meta
+  admet, soit 10 ans et plus.
+- **Tranche d'âge du compte** (version du store seulement) : au lancement, l'application demande à Meta si le compte
+  est celui d'un enfant (10–12 ans), d'un adolescent ou d'un adulte. La réponse ne sert qu'à présélectionner le
+  public du menu de départ (« Enfant » pour un enfant, ou faute de réponse) ; elle n'est ni conservée ni transmise.
 - **Réalité mixte**, paysage sonore par échelle, avertissements de représentation sur chaque carte.
 - **À propos** (menu → Réglages) : avertissement, crédits et licences.
 
@@ -34,7 +38,7 @@ Godot 4.4.1 (OpenXR), conçu pour être porté sur d'autres casques.
 
 | Dossier | Contenu |
 |---|---|
-| `godot/` | Le projet Godot. `main.gd` (rendu, pointeur, gestes, voyage, visites, filtres), `intro.gd` (introduction et menu de départ), `panneau.gd` (boutons au doigt ou au pointeur), `guide.gd` (compréhension), `voix.gd`, `sons.gd`, `guide_api.gd` (mode en ligne, inactif), `contenus.json` (textes) |
+| `godot/` | Le projet Godot. `main.gd` (rendu, pointeur, gestes, voyage, visites, filtres), `intro.gd` (introduction et menu de départ), `panneau.gd` (boutons au doigt ou au pointeur), `guide.gd` (compréhension), `voix.gd`, `sons.gd`, `age.gd` (tranche d'âge du compte Meta, inerte hors du store), `guide_api.gd` (mode en ligne, inactif), `contenus.json` (textes) |
 | `godot/voix/clips/` | Les enregistrements de la voix du guide |
 | `model.js`, `outils/exporter-modele.js` | Le générateur du modèle 3D et sa conversion pour Godot |
 | `plugin-voix/` | Sources de l'extension Android de reconnaissance vocale (sherpa-onnx) |
@@ -71,9 +75,12 @@ Seuls les textes modifiés sont réenregistrés.
 
 **Version du store** : elle ne se fabrique pas sur le PC mais par GitHub Actions (« Fabriquer la version du store »,
 `.github/workflows/store.yml`), qui lit la clé de signature dans les secrets du dépôt, refait les enregistrements
-de la voix, lance les essais, vérifie l'APK et l'envoie sur le canal ALPHA de Meta. Marche à suivre :
-`store/SIGNATURE.md`. Le préréglage d'export correspondant s'appelle « Store » (non débogable, sans permission
-INTERNET) ; « Quest » reste celui des versions de test.
+de la voix, ajoute l'extension Godot Meta Toolkit (Platform SDK de Meta, jamais commitée), inscrit l'identifiant de
+l'application (secret `META_APP_ID` ; le réglage `galaxie/meta/id_application` de `project.godot` reste vide dans le
+dépôt), lance les essais, vérifie l'APK et l'envoie sur le canal ALPHA de Meta, dans le groupe d'âge « Mixed Ages ».
+Marche à suivre : `store/SIGNATURE.md`. Le préréglage d'export correspondant s'appelle « Store » (non débogable, sans
+permission INTERNET) ; « Quest » reste celui des versions de test, sans Platform SDK : la tranche d'âge n'y est
+jamais demandée, pas plus que sur ordinateur ou pendant les essais.
 
 ## Rigueur scientifique
 
@@ -121,6 +128,9 @@ Ils figurent dans l'application (menu → Réglages → À propos) et sur la pag
   permise, même payante, avec attribution et partage à l'identique du modèle ; numéro de version de la licence non
   confirmé, voir `store/EXIGENCES.md`).
 - Moteur : Godot Engine (MIT), extension Godot OpenXR Vendors (MIT).
+- Version du store : extension Godot Meta Toolkit (Meta Platforms, maintenue par W4 Games, MIT), qui embarque le
+  chargeur du Platform SDK de Meta. Les conditions de licence de ce SDK n'ont pas été relues : non confirmé
+  (`store/EXIGENCES.md`).
 
 ## Suite
 
@@ -132,4 +142,7 @@ Ils figurent dans l'application (menu → Réglages → À propos) et sur la pag
    développeur et vérification d'identité chez Meta, clé de signature et secrets GitHub (`store/SIGNATURE.md`), nom
    d'éditeur et adresse de contact dans `docs/confidentialite.html` et `docs/privacy.html`, activation de GitHub
    Pages, essais au casque (`store/ESSAI-CASQUE.md`, Quest 3 et Quest 3S), images et vidéo de la fiche, informations
-   bancaires et fiscales (application payante, 6,99 USD ; groupe d'âge 13+), dépôt en privé avant la mise en vente.
+   bancaires et fiscales (application payante, 6,99 USD), dépôt en privé avant la mise en vente. Groupe d'âge
+   « Mixed Ages » : App ID déposé dans les secrets avant la fabrication, Data Use Checkup (« User ID » et « User Age
+   Group », à renouveler chaque année), essai de la tranche d'âge au casque, relecture juridique pour les 10–12 ans
+   (`store/PLAN-STORE.md`, phase 4 ; `store/EXIGENCES.md` § 8).
