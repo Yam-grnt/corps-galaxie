@@ -3,7 +3,8 @@
 Une expérience de réalité virtuelle artistico-scientifique : un corps humain fait de points lumineux, à taille réelle,
 qu'on explore de l'organisme jusqu'aux quarks, accompagné par un guide vocal.
 
-Version 0.3.0, pour Meta Quest 3. Projet Godot 4.4.1 (OpenXR), conçu pour être porté sur d'autres casques.
+Version 1.0.0, pour Meta Quest 3, en préparation pour le Meta Horizon Store (voir `store/PLAN-STORE.md`). Projet
+Godot 4.4.1 (OpenXR), conçu pour être porté sur d'autres casques.
 
 ## Ce que fait la v3
 
@@ -15,16 +16,19 @@ Version 0.3.0, pour Meta Quest 3. Projet Godot 4.4.1 (OpenXR), conçu pour être
   nom ; un clic le fait venir devant soi et le guide le présente. Le voisinage s'estompe pour le détacher.
 - **Saisir** : gâchette du majeur ou pincement tenu ; deux mains pour agrandir et tourner ; joystick pour zoomer.
 - **Recentrer** à tout moment : bouton du menu, clic sur le joystick, ou « recentre ». « Revenir au corps » (bouton,
-  B ou Y) remet tout au point de départ, instantanément.
+  appui bref sur B ou Y) remet tout au point de départ, instantanément. B ou Y tenu ouvre le menu : la manette
+  droite suffit à tout faire.
 - **Filtres** : sang, nerfs, oxygène, digestion, squelette, muscles, hormones, défenses… avec animation des flux.
 - **Sept visites narrées** (sommeil, sang, nerfs, oxygène, digestion, défenses, échelles), avec les boutons
   « Étape précédente », « Étape suivante », « Quitter la visite ».
 - **Étiquettes** : le nom des éléments visibles, en option.
 - **Guide vocal embarqué** : « montre-moi un neurone », « c'est quoi ? », « montre le sang », « étape suivante »,
-  « lance la visite de la digestion », « recentre »… Rien ne sort du casque.
+  « lance la visite de la digestion », « recentre »… La voix est comprise dans le casque : rien n'est enregistré,
+  rien n'en sort. Le micro n'est demandé qu'à l'usage, après une phrase qui dit pourquoi.
 - **Trois publics** : un conte scientifique pour les enfants, un texte précis et élégant pour les curieux, le détail des
   mécanismes pour les scientifiques.
 - **Réalité mixte**, paysage sonore par échelle, avertissements de représentation sur chaque carte.
+- **À propos** (menu → Réglages) : avertissement, crédits et licences.
 
 ## Dossiers
 
@@ -36,7 +40,9 @@ Version 0.3.0, pour Meta Quest 3. Projet Godot 4.4.1 (OpenXR), conçu pour être
 | `plugin-voix/` | Sources de l'extension Android de reconnaissance vocale (sherpa-onnx) |
 | `science/` | Registre du comité scientifique : `validation.md`, `corrections.json`, `enfants.json` |
 | `serveur/` | Relais du mode en ligne (préparé, non déployé) |
-| `outils/` | Scripts de fabrication (APK, voix, sons, modèle, essai du guide) |
+| `outils/` | Scripts de fabrication (APK, voix, sons, modèle, icône, essai du guide, vérification de l'APK et de la fiche) |
+| `store/` | Publication sur le Meta Horizon Store : plan, exigences relevées et sourcées, fiche, signature, liste d'essai au casque |
+| `docs/` | Pages web publiées par GitHub Pages : présentation, politique de confidentialité (français, anglais), licences |
 | `version-web-2d/`, `index.html`, `vr.js` | La v1 web, conservée |
 | `.toolchain/` | Outils de build installés en local (Godot, Java 17, SDK Android, Piper, sherpa-onnx). Non versionné |
 
@@ -63,6 +69,12 @@ node outils\fabriquer-voix.js
 
 Seuls les textes modifiés sont réenregistrés.
 
+**Version du store** : elle ne se fabrique pas sur le PC mais par GitHub Actions (« Fabriquer la version du store »,
+`.github/workflows/store.yml`), qui lit la clé de signature dans les secrets du dépôt, refait les enregistrements
+de la voix, lance les essais, vérifie l'APK et l'envoie sur le canal ALPHA de Meta. Marche à suivre :
+`store/SIGNATURE.md`. Le préréglage d'export correspondant s'appelle « Store » (non débogable, sans permission
+INTERNET) ; « Quest » reste celui des versions de test.
+
 ## Rigueur scientifique
 
 Chaque texte affiché ou prononcé passe par `science/`. La voix est enregistrée à partir de ces textes : ce qui est
@@ -82,9 +94,13 @@ entendu est exactement ce qui a été relu.
 Le guide local ne répond qu'aux commandes et aux objets du modèle. Le mode en ligne ajoutera les questions libres :
 seules celles-ci partiront, en texte, vers un relais (`serveur/relais.mjs`) qui interroge Claude Haiku 5.5 avec les
 fiches du comité en préfixe mis en cache. Coût estimé : 0,2 à 0,3 USD par utilisateur sur la durée de vie (estimation,
-pas une mesure). Avant activation : déployer le relais, vérifier l'achat et tenir un quota côté serveur, ajouter la
-permission INTERNET, recueillir le consentement, choisir une voix de synthèse en ligne. Le relais n'a jamais été
-essayé contre l'API réelle.
+pas une mesure). Le relais n'a jamais été essayé contre l'API réelle.
+
+La version 1 du store sort **sans** ce mode : le préréglage « Store » n'a pas la permission INTERNET et, sur le
+casque, l'adresse du relais reste vide (`_adresse_relais` dans `main.gd`) ; le code est là mais injoignable. Le
+préréglage de test « Quest » déclare encore la permission, sans que rien ne s'en serve. Avant d'activer le mode en
+ligne (version 1.1) : déployer le relais, vérifier l'achat et tenir un quota côté serveur, remettre la permission,
+recueillir le consentement, choisir une voix de synthèse en ligne, mettre à jour la politique de confidentialité.
 
 ## Autres casques
 
@@ -95,12 +111,15 @@ vocale est une extension Android (elle fonctionnera sur tout casque Android arm6
 - **Android XR** : premier candidat pour un portage, mais demande Godot 4.6 et l'extension Vendors 5.x.
 - **Pico** : plus tard. **Apple Vision Pro, lunettes AR grand public** : non pour l'instant.
 
-## Crédits et licences (à faire figurer dans l'application publiée)
+## Crédits et licences
+
+Ils figurent dans l'application (menu → Réglages → À propos) et sur la page `docs/licences.html`.
 
 - Voix du guide : synthèse Piper, voix « fr_FR-siwis-medium » (corpus SIWIS, Université d'Édimbourg et Idiap), CC-BY 4.0.
 - Reconnaissance vocale : sherpa-onnx (k2-fsa, Apache 2.0), ONNX Runtime (Microsoft, MIT), Silero VAD (MIT), modèle
-  français « sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06 » (Kroko ASR / Banafo, CC BY-SA — version de la
-  licence à vérifier avant une publication payante : partage à l'identique et attribution obligatoires).
+  français « sherpa-onnx-streaming-zipformer-fr-kroko-2025-08-06 » (Kroko ASR / Banafo, CC BY-SA : distribution
+  permise, même payante, avec attribution et partage à l'identique du modèle ; numéro de version de la licence non
+  confirmé, voir `store/EXIGENCES.md`).
 - Moteur : Godot Engine (MIT), extension Godot OpenXR Vendors (MIT).
 
 ## Suite
@@ -108,4 +127,8 @@ vocale est une extension Android (elle fonctionnera sur tout casque Android arm6
 1. Relecture des textes par des spécialistes humains ; relecture des fiches « reproduction » par un pédagogue.
 2. Atomes en nuages de probabilité, protéines tracées d'après la PDB, organes encore absents.
 3. Version anglaise, voix masculine en option, démo gratuite, mode kiosque pour musées et classes.
-4. Clé de signature définitive, crédits dans l'application, politique de confidentialité : requis avant le store.
+4. Publication sur le store : le dépôt est prêt (phases 1 à 3 de `store/PLAN-STORE.md`). Restent, côté humain :
+   réenregistrer la voix (`node outils\fabriquer-voix.js` : une phrase nouvelle, l'explication du micro), compte
+   développeur et vérification d'identité chez Meta, clé de signature et secrets GitHub (`store/SIGNATURE.md`), nom
+   d'éditeur et adresse de contact dans `docs/confidentialite.html` et `docs/privacy.html`, activation de GitHub
+   Pages, essais au casque (`store/ESSAI-CASQUE.md`), images et vidéo de la fiche, prix.
