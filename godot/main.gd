@@ -48,6 +48,10 @@ const MAIN_OR := Color(0.42, 0.35, 0.12)      # mains et rayons : discrets, pour
 const MAIN_BLEU := Color(0.13, 0.24, 0.3)
 const FOND := Color(0.02, 0.024, 0.04, 0.88)
 
+# Écran « À propos » (menu → Réglages) : l'avertissement et les crédits que les licences demandent d'afficher.
+const A_PROPOS := "Contenu éducatif, en fausses couleurs : formes et échelles sont simplifiées. Il ne remplace pas un avis médical.\nTa voix est comprise dans le casque : rien n'est enregistré, rien n'est envoyé.\nVoix du guide : synthèse Piper, voix « siwis » (corpus SIWIS, Université d'Édimbourg et Idiap), licence CC BY 4.0."
+const A_PROPOS_LICENCES := "Reconnaissance vocale : sherpa-onnx (k2-fsa, Apache 2.0), ONNX Runtime (Microsoft, MIT), Silero VAD (MIT), modèle français Kroko ASR (Banafo, CC BY-SA). Moteur : Godot Engine (MIT) ; extension Godot OpenXR Vendors (MIT). Textes des licences : page web de l'application."
+
 # Ce que dit le guide en dehors des fiches (chaque phrase a son enregistrement : voix/clips/p_<clé>.wav).
 const PHRASES := {
 	"accueil": "Voici ton corps galaxie, à taille réelle. Vise un élément et clique pour que je te l'amène. Saisis-le pour le tourner, écarte les deux mains pour l'agrandir.",
@@ -209,6 +213,7 @@ var carte_note: Label3D
 var carte_guide: Label3D
 var menu: Node3D
 var cle_carte := ""
+var a_propos := false               # la carte montre l'écran « À propos » au lieu de la fiche
 var ancre_tete := Vector3.ZERO
 var ancre_avant := Vector3(0, 0, -1)
 
@@ -1083,6 +1088,7 @@ func aller_enfant(k: int, taille := 0.42) -> void:
 
 
 func _partir(route: Array, taille: float, angle) -> void:
+	a_propos = false
 	var h := _tete()
 	var f := _avant()
 	voy = {"route": route, "foyer": Vector3(h.x + f.x * 0.85, maxf(0.95, h.y - 0.22), h.z + f.z * 0.85), "taille": taille,
@@ -2351,6 +2357,7 @@ func _action(id: String) -> void:
 	elif id.begins_with("niveau:"):
 		_regler_niveau(int(id.substr(7)))
 		_decrire(["p_niveau_%d" % niveau])
+	a_propos = id == "apropos" and not a_propos      # toute autre action referme « À propos »
 	match id:
 		"micro":
 			if voix.micro:
@@ -2441,8 +2448,8 @@ func note_de(ni: int) -> String:
 
 func _maj_carte() -> void:
 	var nd := _courant()
-	var cle := "%d|%d|%d|%s|%s|%s" % [chemin[-1].n, chemin.size(), niveau, str(visite.v) + str(visite.i) + str(visite.arrive) if visite != null else "",
-		ligne_guide, str(tuto.i) + str(tuto.fait) if tuto != null else ""]
+	var cle := "%d|%d|%d|%s|%s|%s|%s" % [chemin[-1].n, chemin.size(), niveau, str(visite.v) + str(visite.i) + str(visite.arrive) if visite != null else "",
+		ligne_guide, str(tuto.i) + str(tuto.fait) if tuto != null else "", a_propos]
 	if cle == cle_carte:
 		return
 	cle_carte = cle
@@ -2453,6 +2460,13 @@ func _maj_carte() -> void:
 	carte_lieu.text = lieu
 	carte_guide.text = ""
 	bandeau_texte.text = ligne_guide
+	if a_propos:
+		carte_titre.text = "À propos"
+		carte_cat.text = "LE CORPS GALAXIE  ·  VERSION %s" % str(ProjectSettings.get_setting("application/config/version", ""))
+		carte_cat.modulate = OR
+		carte_texte.text = A_PROPOS
+		carte_note.text = A_PROPOS_LICENCES
+		return
 	if tuto != null and visite == null:
 		carte_titre.text = TUTO[tuto.i][0]
 		carte_cat.text = "TUTORIEL  ·  %d / %d" % [tuto.i + 1, TUTO.size()]
@@ -3682,6 +3696,22 @@ func _essai_comportements() -> bool:
 		rates.append("micro refermé après le menu de départ")
 	voix.etat.disconnect(note)
 	voix.set("_ext", null)
+	# 13. « À propos » : avertissement et crédits s'affichent sur la carte, et toute autre action les referme.
+	nb += 1
+	mode = "jeu"
+	var bouton := false
+	for el in menu.get("_elems"):
+		bouton = bouton or str(el.id) == "apropos"
+	_action("apropos")
+	_maj_carte()
+	var credits: String = carte_texte.text + carte_note.text
+	var complet := carte_titre.text == "À propos" and "1.0.0" in carte_cat.text
+	for mot: String in ["avis médical", "fausses couleurs", "SIWIS", "CC BY 4.0", "sherpa-onnx", "Apache 2.0", "ONNX Runtime", "Silero", "Kroko", "CC BY-SA", "Godot Engine", "OpenXR Vendors"]:
+		complet = complet and mot in credits
+	_action("recentrer")
+	_maj_carte()
+	if not (bouton and complet and carte_titre.text != "À propos"):
+		rates.append("écran À propos")
 	# 12. Version sans connexion : sur le casque, l'adresse du relais est vide quel que soit le réglage enregistré.
 	nb += 1
 	var relais = reglages.get("relais")

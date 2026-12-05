@@ -1014,6 +1014,11 @@ func _page_reglages() -> void:
 	_el_tuto.rang = 5
 	var d := _tuile_large("depart", REGLAGES, Vector2(0.111, y), Vector2(0.214, 0.062), 24, CLAIR, "Menu de départ")
 	d.rang = 6
+	# avertissement, crédits et licences : main.gd les affiche sur la carte d'explication
+	var a := _elem("apropos", REGLAGES, Vector2(0, y - 0.031 - 0.004 - 0.018), Vector2(LC, 0.036), 2)
+	a.texte = _texte("À propos · crédits et licences", 16.0, Vector2.ZERO, GRIS)
+	a.tx_actif = GRIS
+	a.rang = 7
 	# tout en bas, à l'écart : quitter l'application (maintien 1,5 s)
 	var q := _elem("exit", REGLAGES, Vector2(0, Y_CONTENU - 0.326 + 0.026), Vector2(LC, 0.052), 2)
 	q.maintien = 1.5
