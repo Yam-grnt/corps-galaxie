@@ -34,6 +34,8 @@ const MAX_OBJETS := 500
 const NB_BILLES := 150
 const MAX_POINTS := 340000  # plafond ; le budget réel s'adapte à la fréquence d'images
 const MIN_POINTS := 90000
+const SEUIL_TETE := 0.01            # m : déplacement de la tête qui relance le calcul de ce qu'on affiche
+const SEUIL_REGARD := 0.02          # écart de direction du regard (≈ 1,1°) qui le relance
 const DT_MAX := 0.05        # (s) pas de temps maximal d'une image : après une pause, rien ne saute
 const TENUE_MENU := 0.5     # (s) B ou Y tenu au moins ce temps : le menu s'ouvre, au lieu du retour au corps
 const ATTENTE_MAX := 3.0    # (s) au lancement, on n'attend pas plus longtemps que la tête soit immobile
@@ -176,9 +178,11 @@ var monde: Node3D
 var reserve: Array[MeshInstance3D] = []
 var x_liste := Transform3D.IDENTITY     # repère de la liste affichée → repère du niveau courant
 var x_calcul := Transform3D.IDENTITY    # idem pour la liste en cours de calcul
-var fil: Thread
+var tache := -1                     # calcul en cours dans la réserve de fils du moteur (−1 : aucun)
 var resultat: Array = []
 var cle_calcul := ""
+var tete_calcul := Vector3.ZERO     # tête et regard au dernier calcul lancé
+var avant_calcul := Vector3.FORWARD
 var generation := 0                 # change quand le monde est replacé d'un coup : un calcul lancé avant est périmé
 var en_vr := false
 var actif := true                   # faux quand le casque est retiré ou que le menu système est ouvert
@@ -1427,15 +1431,26 @@ func _calculer(inst: Dictionary) -> void:
 
 
 ## Le calcul n'est relancé que si quelque chose a bougé (tête, monde ou budget) : immobile, le casque se repose.
+## Faut-il refaire le choix de ce qu'on affiche ? Oui si le monde a bougé (position, orientation, taille, niveau,
+## budget, filtre), ou si la tête s'est déplacée de plus de SEUIL_TETE ou a tourné de plus de SEUIL_REGARD depuis le
+## dernier calcul. Les tremblements d'une tête immobile restent en dessous : ils ne relancent rien.
+func _calcul_utile(h: Vector3, av: Vector3) -> bool:
+	var cle := "%s|%s|%.4f|%d|%d|%d" % [w_p.snapped(Vector3.ONE * 0.002), (w_a * _pose_couchee()).get_euler().snapped(Vector3.ONE * 0.004), w_s,
+		chemin.size(), int(budget / 5000.0), masque]
+	if cle == cle_calcul and h.distance_to(tete_calcul) <= SEUIL_TETE and av.distance_to(avant_calcul) <= SEUIL_REGARD:
+		return false
+	cle_calcul = cle
+	tete_calcul = h
+	avant_calcul = av
+	return true
+
+
 func _lancer_calcul() -> void:
 	var inv := (w_a * _pose_couchee()).transposed()
 	var h := _tete()
 	var av := -camera.global_basis.z
-	var cle := "%s|%s|%.4f|%s|%s|%d|%d|%d" % [w_p.snapped(Vector3.ONE * 0.002), (w_a * _pose_couchee()).get_euler().snapped(Vector3.ONE * 0.004), w_s,
-		h.snapped(Vector3.ONE * 0.01), av.snapped(Vector3.ONE * 0.02), chemin.size(), int(budget / 5000.0), masque]
-	if cle == cle_calcul and not essai:
+	if not _calcul_utile(h, av) and not essai:
 		return
-	cle_calcul = cle
 	var inst := {"chemin": chemin.duplicate(true), "w_s": w_s, "tete": (inv * (h - w_p)) / w_s, "avant": (inv * av).normalized(),
 		"f": F_REF, "budget": budget, "masque": masque, "generation": generation}
 	x_calcul = Transform3D.IDENTITY
@@ -1443,8 +1458,7 @@ func _lancer_calcul() -> void:
 		_calculer(inst)
 		_appliquer()
 		return
-	fil = Thread.new()
-	fil.start(_calculer.bind(inst))
+	tache = WorkerThreadPool.add_task(_calculer.bind(inst))      # un fil déjà prêt : on n'en crée plus un par calcul
 
 
 func _appliquer() -> void:
@@ -3214,11 +3228,11 @@ func _process(dt: float) -> void:
 	_maj_labels(dt)
 	_aide_mains(dt)
 	sons.echelle(_courant().echelle)
-	if fil != null and not fil.is_alive():
-		fil.wait_to_finish()
-		fil = null
+	if tache >= 0 and WorkerThreadPool.is_task_completed(tache):
+		WorkerThreadPool.wait_for_task_completion(tache)
+		tache = -1
 		_appliquer()
-	if fil == null:
+	if tache < 0:
 		_lancer_calcul()
 	if etu != null:
 		_etude(dt)
@@ -3226,8 +3240,8 @@ func _process(dt: float) -> void:
 
 
 func _exit_tree() -> void:
-	if fil != null:
-		fil.wait_to_finish()
+	if tache >= 0:
+		WorkerThreadPool.wait_for_task_completion(tache)
 
 
 # ───────── aperçu sur ordinateur (sans casque) : glisser pour tourner, molette pour zoomer, touches pour le guide ─────────
@@ -3712,6 +3726,35 @@ func _essai_comportements() -> bool:
 	_maj_carte()
 	if not (bouton and complet and carte_titre.text != "À propos"):
 		rates.append("écran À propos")
+	# 14. Le calcul de ce qu'on affiche ne repart pas pour un tremblement de la tête, mais repart dès qu'elle bouge
+	#     vraiment ; lancé pour de bon (dans un fil de la réserve du moteur), il rend la même liste que le calcul direct.
+	nb += 1
+	_revenir_au_corps()
+	_lancer_calcul()
+	var directe := resultat.size()
+	var h0 := _tete()
+	var av0 := -camera.global_basis.z
+	cle_calcul = ""
+	var premier := _calcul_utile(h0, av0)
+	var immobile := _calcul_utile(h0, av0)
+	var tremble := _calcul_utile(h0 + Vector3(0.003, -0.002, 0.002), av0.rotated(Vector3.UP, deg_to_rad(0.4)))
+	var pas_de_cote := _calcul_utile(h0 + Vector3(0.03, 0, 0), av0)
+	var tourne := _calcul_utile(h0 + Vector3(0.03, 0, 0), av0.rotated(Vector3.UP, deg_to_rad(3.0)))
+	cle_calcul = ""
+	essai = false
+	_lancer_calcul()
+	var lance := tache >= 0
+	var attendu := 0
+	while lance and not WorkerThreadPool.is_task_completed(tache) and attendu < 5000:
+		OS.delay_msec(1)
+		attendu += 1
+	if lance:
+		WorkerThreadPool.wait_for_task_completion(tache)
+		tache = -1
+	essai = true
+	if not (premier and not immobile and not tremble and pas_de_cote and tourne and lance and directe > 0 and resultat.size() == directe):
+		rates.append("calcul relancé à bon escient (%s %s %s %s %s, %d = %d)" % [premier, immobile, tremble, pas_de_cote, tourne, resultat.size(), directe])
+	_appliquer()
 	# 12. Version sans connexion : sur le casque, l'adresse du relais est vide quel que soit le réglage enregistré.
 	nb += 1
 	var relais = reglages.get("relais")
