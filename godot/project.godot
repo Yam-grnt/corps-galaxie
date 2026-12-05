@@ -22,6 +22,12 @@ window/size/viewport_height=800
 
 enabled=PackedStringArray("res://addons/galaxie_voix/plugin.cfg")
 
+[galaxie]
+
+; Identifiant de l'application chez Meta (tableau de bord → Development → API). Vide dans le dépôt : le Platform SDK
+; n'est alors jamais appelé. Le flux store.yml le remplit à partir du secret META_APP_ID (store/EXIGENCES.md § 8).
+meta/id_application=""
+
 [importer_defaults]
 
 wav={

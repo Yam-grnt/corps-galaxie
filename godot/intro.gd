@@ -39,6 +39,7 @@ enum { ATTENTE, ANIMATION, MENU, FIN, TERMINE }
 
 var impacts: Array[Vector3] = []        # bouts de rayons sur les panneaux (repère monde), pour main.gd
 var choix := {"corps": "femme", "niveau": 1, "mode": "descriptif", "nom": "", "tutoiement": true}
+var niveau_touche := false              # le visiteur a choisi lui-même son public dans ce menu
 
 var _sequences: Array = []
 var _voix: Node
@@ -90,6 +91,7 @@ func preparer(sequences: Array, voix: Node, police: Font, silhouettes: Dictionar
 		"mode": "incarne" if str(choix_defaut.get("mode", mode_defaut)) == "incarne" else "descriptif",
 		"nom": former_nom(str(choix_defaut.get("nom", ""))),
 		"tutoiement": bool(choix_defaut.get("tutoiement", true))}
+	niveau_touche = false
 	_ecoute = false
 	_message = ""
 	_t_message = 0.0
@@ -113,6 +115,12 @@ func placer(tete: Vector3, avant: Vector3) -> void:
 	f = f.normalized() if f.length() > 0.01 else Vector3(0, 0, -1)
 	# une tête trop basse (casque pas encore suivi, spectateur assis par terre) ne doit pas enfoncer le corps dans le sol
 	global_transform = Transform3D(Basis(Vector3.UP, atan2(-f.x, -f.z)), Vector3(tete.x, maxf(tete.y, 1.05), tete.z))
+
+
+## Change le public présélectionné, tant que le visiteur n'a pas choisi lui-même et que le menu n'est pas validé.
+func proposer_niveau(n: int) -> void:
+	if not niveau_touche and _phase != FIN and _phase != TERMINE:
+		choix.niveau = clampi(n, 0, 2)
 
 
 ## Saute l'animation et ouvre le menu.
@@ -613,6 +621,7 @@ func maj(dt: float, pointeurs: Array) -> void:
 				choix.corps = id
 			"enfant", "curieux", "scientifique":
 				choix.niveau = NIVEAUX.find(id)
+				niveau_touche = true
 			"descriptif", "incarne":
 				choix.mode = id
 			"tu", "vous":

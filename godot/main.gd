@@ -226,7 +226,10 @@ var guide: Guide
 var voix: Node
 var api: Node                       # mode en ligne (questions libres), inactif tant qu'aucun relais n'est configuré
 var sons: Node
+var age: Node                       # tranche d'âge du compte Meta (age.gd) ; inerte hors casque et sans identifiant d'application
 var niveau := 1
+var niveau_choisi := false          # le niveau d'explication a déjà été choisi lors d'une séance précédente
+var depart_fait := false            # le menu de départ a été validé : la tranche d'âge ne change plus rien
 var proposition := -1               # nœud proposé par le guide, en attente d'un « oui »
 var t_proposition := 0.0
 var dire_a_l_arrivee := false
@@ -265,6 +268,11 @@ func _ready() -> void:
 	api = preload("res://guide_api.gd").new()
 	add_child(api)
 	api.adresse = _adresse_relais(OS.has_feature("android"))
+	age = preload("res://age.gd").new()
+	add_child(age)
+	age.connue.connect(_age_connu)
+	if _age_demandable(OS.has_feature("android"), essai):
+		age.demarrer(str(ProjectSettings.get_setting("galaxie/meta/id_application", "")), Engine.get_singleton("MetaPlatformSDK"))
 	api.temps.connect(_temps_recu)
 	api.fini.connect(_parcours_fini)
 	# essai sur ordinateur du guide en ligne : GALAXIE_RELAIS=adresse du relais, GALAXIE_QUESTION=phrase à lui dire
@@ -311,6 +319,27 @@ func _ready() -> void:
 ## le guide en ligne n'est donc jamais joignable et rien ne quitte l'appareil (voir store/PLAN-STORE.md).
 func _adresse_relais(sur_casque: bool) -> String:
 	return "" if sur_casque else str(reglages.get("relais", ""))
+
+
+## La tranche d'âge du compte ne se demande que sur le casque, quand l'extension du Platform SDK de Meta est là.
+## Ailleurs (ordinateur, essais), rien n'est appelé. L'identifiant de l'application vient du réglage de projet
+## « galaxie/meta/id_application », vide dans le dépôt et rempli par le flux store.yml : vide, rien n'est appelé non plus.
+func _age_demandable(sur_casque: bool, en_essai: bool) -> bool:
+	return sur_casque and not en_essai and Engine.has_singleton("MetaPlatformSDK")
+
+
+## Niveau d'explication présélectionné au menu de départ. La tranche d'âge ne sert qu'à cela, et seulement avant que
+## le menu soit validé : enfant (10–12 ans) → « Enfant » ; adolescent ou adulte → le niveau des réglages ; pas de
+## réponse → « Enfant » si le visiteur n'a encore jamais choisi. Le visiteur reste libre de changer.
+func _niveau_de_depart() -> int:
+	return niveau if depart_fait else int(age.niveau_de_depart(niveau, niveau_choisi))
+
+
+## La réponse de Meta arrive (ou l'appel a échoué) : si le menu de départ est ouvert et que le visiteur n'y a pas encore
+## choisi son public, la présélection suit. Rien n'est enregistré, rien n'est dit, rien ne s'interrompt.
+func _age_connu(_categorie: String) -> void:
+	if not depart_fait and intro != null:
+		intro.proposer_niveau(_niveau_de_depart())
 
 
 ## Change de corps (féminin ou masculin) : les chemins et le vocabulaire du guide en dépendent.
@@ -2807,6 +2836,7 @@ func _lire_reglages() -> void:
 		if r is Dictionary:
 			reglages = r
 	niveau = clampi(int(reglages.get("niveau", 1)), 0, NIVEAUX.size() - 1)
+	niveau_choisi = reglages.has("niveau")
 	mixte = bool(reglages.get("mixte", false))
 	etiquettes = bool(reglages.get("etiquettes", false))
 	mode_guide = str(reglages.get("mode", "descriptif"))
@@ -3038,7 +3068,7 @@ func _ouvrir_intro(menu_seul: bool) -> void:
 	intro.visible = true
 	intro.preparer(contenus.get("intro", []), voix, police,
 		{"femme": _silhouette(int(racines.get("femme", racine))), "homme": _silhouette(int(racines.get("homme", racine)))},
-		{"corps": corps, "niveau": niveau, "mode": mode_guide, "nom": nom_guide, "tutoiement": tutoiement, "en_ligne": api.adresse != ""})
+		{"corps": corps, "niveau": _niveau_de_depart(), "mode": mode_guide, "nom": nom_guide, "tutoiement": tutoiement, "en_ligne": api.adresse != ""})
 	presence.disparaitre()
 	intro.placer(_tete(), _avant())
 	if menu_seul:
@@ -3047,6 +3077,7 @@ func _ouvrir_intro(menu_seul: bool) -> void:
 
 func _fin_intro(choix: Dictionary) -> void:
 	mode = "jeu"
+	depart_fait = true
 	if intro != null:
 		intro.visible = false
 	voix.taire()
@@ -3556,6 +3587,71 @@ class FauxMicro extends RefCounted:
 		appels.append("arreter")
 
 
+## Tient lieu du Platform SDK de Meta (singleton MetaPlatformSDK) pendant l'essai : note les appels, et répond quand
+## on le lui demande. `age` : 0 inconnu, 1 enfant, 2 adolescent, 3 adulte, −1 l'appel échoue ; `init` : résultat de
+## l'initialisation (0 = réussie) ; `sourd` : l'initialisation ne rend même pas de demande (comme hors du casque).
+class FausseDemande extends RefCounted:
+	signal completed(message)
+
+class FauxMessage extends RefCounted:
+	var echec := false
+	var result := 0
+	var age_category := 0
+	var error = null
+	func is_error() -> bool:
+		return echec
+	func get_platform_initialize() -> Variant:
+		return self
+	func get_user_account_age_category() -> Variant:
+		return self
+
+class FauxSDK extends RefCounted:
+	var appels: Array = []
+	var age := 0
+	var init := 0
+	var sourd := false
+	var _file: Array = []
+	func _demande(nom: String, m: FauxMessage) -> FausseDemande:
+		appels.append(nom)
+		var d := FausseDemande.new()
+		_file.append([d, m])
+		return d
+	func initialize_platform_async(id: String) -> Variant:
+		if sourd:
+			appels.append("init:" + id)
+			return null
+		var m := FauxMessage.new()
+		m.result = init
+		return _demande("init:" + id, m)
+	func entitlement_get_is_viewer_entitled_async() -> Variant:
+		return _demande("droits", FauxMessage.new())
+	func user_age_category_get_async() -> Variant:
+		var m := FauxMessage.new()
+		m.echec = age < 0
+		m.age_category = maxi(age, 0)
+		return _demande("age", m)
+	func repondre() -> void:
+		while not _file.is_empty():
+			var e: Array = _file.pop_front()
+			e[0].completed.emit(e[1])
+
+
+## Une séance avec le faux Platform SDK : rend [catégorie avant la réponse, catégorie après, appels faits, nombre de
+## signaux `connue`, niveau proposé à qui n'a jamais choisi, niveau proposé à qui avait choisi « Scientifique »].
+func _essai_age(faux: FauxSDK, id := "1234567890") -> Array:
+	var a: Node = load("res://age.gd").new()
+	var signaux: Array = []
+	a.connue.connect(func(c: String) -> void: signaux.append(c))
+	a.demarrer(id, faux)
+	var avant: String = a.categorie
+	faux.repondre()
+	a.demarrer(id, faux)      # une seconde demande dans la même séance ne doit rien appeler
+	faux.repondre()
+	var r := [avant, a.categorie, faux.appels.duplicate(), signaux.size(), a.niveau_de_depart(1, false), a.niveau_de_depart(2, true)]
+	a.free()
+	return r
+
+
 func _essai_comportements() -> bool:
 	var rates := PackedStringArray()
 	var nb := 0
@@ -3765,6 +3861,69 @@ func _essai_comportements() -> bool:
 		reglages.erase("relais")
 	else:
 		reglages["relais"] = relais
+	# 15. Tranche d'âge du compte Meta (groupe « Mixed Ages »). Inerte hors casque, en essai, sans extension et sans
+	#     identifiant d'application. Sinon : une initialisation et un appel par séance ; enfant → « Enfant » proposé ;
+	#     adolescent ou adulte → le niveau habituel ; inconnu, échec ou pas de réponse → « Enfant » pour qui n'a jamais
+	#     choisi, rien de changé pour les autres. Rien n'est enregistré ; après « Démarrer », plus rien ne bouge.
+	nb += 1
+	var inerte: bool = age.categorie == "" and not _age_demandable(false, false) and not _age_demandable(true, true) \
+		and str(ProjectSettings.get_setting("galaxie/meta/id_application", "?")) != "?"
+	var sans_id := FauxSDK.new()
+	inerte = inerte and _essai_age(sans_id, "") == ["", "", [], 0, 1, 2] and _essai_age(sans_id, "12 34") == ["", "", [], 0, 1, 2]
+	var vide: Node = load("res://age.gd").new()
+	inerte = inerte and not vide.demarrer("1234567890", null) and vide.categorie == ""
+	vide.free()
+	var suite := ["init:1234567890", "droits", "age"]
+	var cas_age := {"UNKNOWN": 0, "CH": 1, "TN": 2, "AD": 3}
+	var attendus := {"UNKNOWN": [0, 2], "CH": [0, 0], "TN": [1, 2], "AD": [1, 2]}
+	var reponses := true
+	for c: String in cas_age:
+		var sdk := FauxSDK.new()
+		sdk.age = cas_age[c]
+		reponses = reponses and _essai_age(sdk) == ["ATTENTE", c, suite, 1, attendus[c][0], attendus[c][1]]
+	var en_panne := FauxSDK.new()
+	en_panne.age = -1
+	var echecs: bool = _essai_age(en_panne) == ["ATTENTE", "ECHEC", suite, 1, 0, 2]
+	en_panne = FauxSDK.new()
+	en_panne.init = -5
+	echecs = echecs and _essai_age(en_panne) == ["ATTENTE", "ECHEC", ["init:1234567890"], 1, 0, 2]
+	en_panne = FauxSDK.new()
+	en_panne.sourd = true
+	echecs = echecs and _essai_age(en_panne) == ["ECHEC", "ECHEC", ["init:1234567890"], 1, 0, 2]
+	# dans l'application : la présélection du menu de départ suit la réponse, sauf si le visiteur a déjà choisi
+	var age_vrai := age
+	var choisi_vrai := niveau_choisi
+	var niveau_vrai := niveau
+	var enfant := FauxSDK.new()
+	enfant.age = 1
+	age = load("res://age.gd").new()
+	age.connue.connect(_age_connu)
+	niveau = 2
+	niveau_choisi = true
+	depart_fait = false
+	_ouvrir_intro(true)
+	var propose_avant: int = intro.choix.niveau       # rien n'est demandé : le niveau des réglages
+	age.demarrer("1234567890", enfant)
+	var en_attente: int = intro.choix.niveau          # demande partie, déjà choisi auparavant : inchangé
+	enfant.repondre()
+	var propose_enfant: int = intro.choix.niveau      # enfant : « Enfant »
+	intro.choix.niveau = 1
+	intro.niveau_touche = true
+	_age_connu("CH")
+	var respecte: bool = intro.choix.niveau == 1      # le visiteur a choisi « Curieux » dans le menu : on n'y touche plus
+	_fin_intro({"corps": corps, "niveau": 1})
+	_age_connu("CH")
+	var apres_depart: bool = niveau == 1 and _niveau_de_depart() == 1 and age.droits == "oui"
+	age.free()
+	age = age_vrai
+	niveau_choisi = choisi_vrai
+	_regler_niveau(niveau_vrai)
+	var ecrit = JSON.parse_string(FileAccess.get_file_as_string("user://reglages.json"))
+	var discret: bool = ecrit is Dictionary      # le fichier des réglages ne porte aucune trace de la tranche d'âge
+	for cle: String in (ecrit if ecrit is Dictionary else {}):
+		discret = discret and cle in ["niveau", "mixte", "etiquettes", "corps", "mode", "nom", "tutoiement", "tuto_vu", "relais"]
+	if not (inerte and reponses and echecs and propose_avant == 2 and en_attente == 2 and propose_enfant == 0 and respecte and apres_depart and discret):
+		rates.append("tranche d'âge (%s %s %s, %d %d %d, %s %s %s)" % [inerte, reponses, echecs, propose_avant, en_attente, propose_enfant, respecte, apres_depart, discret])
 	print("comportements : ", nb - rates.size(), " / ", nb, "" if rates.is_empty() else " | ratés : " + " ; ".join(rates))
 	return rates.is_empty()
 
