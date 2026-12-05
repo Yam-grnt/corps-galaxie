@@ -1,0 +1,122 @@
+# Liste d'essai au casque — Quest 3
+
+À faire sur la version installée **depuis le store** (canal ALPHA), pas sur une version de test : c'est elle que
+Meta examinera. Noter pour chaque ligne : ✔, ✘ (avec ce qui s'est passé), ou « sans objet ».
+Les numéros entre parenthèses renvoient aux contrôles de Meta (`EXIGENCES.md`).
+
+Outil de mesure : **OVR Metrics Tool** (gratuit, sur le store), en mode superposition : images par seconde,
+images perdues, niveaux de processeur et de carte graphique, température.
+
+## 1. Installation et lancement
+
+- [ ] L'application s'installe depuis le store et porte la bonne icône et le bon nom.
+- [ ] Au lancement : une image suivie par la tête apparaît en moins de 4 s — le message d'attente, puis
+      l'introduction (Performance.3). Jamais d'écran noir prolongé.
+- [ ] Le message d'attente disparaît au plus tard après 3 s, même en bougeant la tête.
+- [ ] L'introduction se passe avec « Passer l'introduction ».
+- [ ] Deuxième lancement : les choix du premier (corps, public, nom du guide) sont retrouvés (Functional.4).
+
+## 2. Fréquence d'images (Performance.1) — le point le plus risqué
+
+Avec OVR Metrics, relever les images par seconde et les images perdues dans chaque situation, 30 s chacune :
+
+- [ ] corps entier, sans filtre ;
+- [ ] corps entier, filtre « sang » (flux animés) ;
+- [ ] un organe détaché (cœur) ;
+- [ ] une cellule, puis l'ADN, puis un atome ;
+- [ ] pendant un voyage (clic sur un objet lointain) ;
+- [ ] menu ouvert devant le corps entier ;
+- [ ] réalité mixte activée ;
+- [ ] en tournant vite la tête de gauche à droite.
+
+Attendu : 72 images par seconde au moins de façon stable (90 visées) ; jamais durablement sous 60. Noter aussi
+l'échelle de rendu si OVR Metrics l'affiche (85 % conseillés, Performance.4).
+
+## 3. Vingt minutes d'usage
+
+- [ ] Vingt minutes de visite libre et de visites guidées : pas de chute d'images progressive, pas d'alerte de
+      température, pas de plantage (Functional.1). Relever la température au début et à la fin.
+
+## 4. Manettes
+
+- [ ] Viser et cliquer (gâchette de l'index) : le bon objet vient.
+- [ ] Saisir (gâchette du majeur), tourner ; à deux manettes, agrandir et tourner (Input.2).
+- [ ] Joystick : pousser agrandit, tirer réduit ; clic sur le joystick : recentrer.
+- [ ] Bouton menu de la manette gauche : ouvre et ferme le menu (Input.1).
+- [ ] **B ou Y, appui bref : retour au corps entier. B ou Y tenu une demi-seconde : menu.** (nouveau)
+- [ ] Avec la seule manette droite, tout est accessible (menu compris).
+- [ ] A : micro.
+- [ ] Le clic part bien du pointeur de la main qui clique (les deux mains visant des objets différents).
+
+## 5. Mains
+
+- [ ] Poser les manettes : les mains prennent le relais sans rien casser ; reprendre les manettes aussi (Input.7).
+- [ ] Les mains sont dessinées au bon endroit, sans saut (Input.5).
+- [ ] Pincement bref : clic. Pincement tenu près de l'objet : saisie. **Pincement dans le vide, loin de l'objet :
+      rien ne bouge.** (nouveau)
+- [ ] Paume ouverte : les quatre pastilles apparaissent et se touchent de l'autre main.
+- [ ] **Geste système** (paume vers le visage, pincement tenu : menu Meta) : il ouvre le menu de Meta et **ne
+      déclenche rien dans l'application** — ni clic, ni saisie, ni pastille de paume (Input.8). À surveiller de près.
+
+## 6. Position du corps
+
+- [ ] Debout : tout est atteignable sans se pencher jusqu'au sol.
+- [ ] **Assis** : tout reste utilisable sans se lever ni se tourner de plus de 90° (Tracking.1). Sinon, ne déclarer
+      que « debout » dans la fiche.
+- [ ] Appui long sur le bouton Meta : l'avant est réorienté, le corps revient devant soi (Functional.9).
+- [ ] Recentrer pendant une étape de visite : l'étape reprend, elle ne reste pas bloquée. (nouveau)
+
+## 7. Pause, menu système, casque retiré
+
+- [ ] Bouton Meta pendant que le guide parle : la voix se suspend, les mains et les pointeurs de l'application
+      disparaissent, l'image reste (Functional.2, Input.4).
+- [ ] Retour dans l'application : **le guide reprend sa phrase** là où elle s'était arrêtée, l'étape de visite
+      n'est pas sautée. (nouveau)
+- [ ] Casque retiré 30 s puis remis : rien n'a sauté, pas d'à-coup (le temps écoulé est plafonné). (nouveau)
+- [ ] Mise en veille puis réveil : l'application reprend.
+- [ ] « Quitter l'application » (tenir 1,5 s) : retour à l'accueil du casque, sans erreur.
+- [ ] Quitter par le menu Meta : idem.
+
+## 8. Micro et voix
+
+- [ ] Premier appui sur « Parler » : **le guide explique pourquoi**, puis la question du système arrive. (nouveau —
+      tant que l'enregistrement de cette phrase n'a pas été refait, seul le sous-titre s'affiche, 6 s)
+- [ ] Refuser : le guide dit qu'il n'a pas accès au micro ; tout reste utilisable aux boutons (Security.2).
+- [ ] Accepter (après réinstallation ou depuis les réglages du casque) : « Je t'écoute… ».
+- [ ] « montre-moi un neurone », « montre le sang », « montre les veines », « lance la visite des échelles »,
+      « recentre », « retour ».
+- [ ] Une question (« pourquoi le cœur ne s'arrête jamais ? ») : le guide répond qu'il ne sait parler que du
+      modèle ; **il ne coupe pas la voix, ne lance rien**. (nouveau)
+- [ ] Commande dite pendant que le guide parle : noter ce qui se passe (non vérifiable sans casque).
+- [ ] Menu de départ → « Dis-le-moi » (nom du guide), puis Démarrer : **le micro est refermé** (pastille « Parler »
+      éteinte). (nouveau)
+- [ ] Un « oui » pendant une visite ne fait pas partir hors de l'itinéraire. (nouveau)
+
+## 9. Visites, filtres, retour
+
+- [ ] Chaque visite se lance, avance, recule, se quitte.
+- [ ] « Revenir au corps » depuis une cellule : le corps entier revient tout de suite, **sans image géante ni
+      image fausse** pendant un instant, filtre remis à « tout ». (nouveau)
+- [ ] Chaque filtre du menu « Montrer » s'applique.
+
+## 10. Réalité mixte
+
+- [ ] Réglages → Réalité mixte : la pièce apparaît, le corps y tient debout au sol ; on revient au noir en
+      désactivant.
+- [ ] Lancement depuis l'accueil en réalité mixte de Meta : noter si l'écran de chargement est noir ou en
+      passthrough (Functional.14).
+
+## 11. À propos
+
+- [ ] Réglages → « À propos » : la carte montre l'avertissement, la version 1.0.0 et les crédits, lisibles.
+      Une autre action la referme.
+
+## 12. Plusieurs comptes (Functional.12)
+
+- [ ] Si le casque a un second compte : l'application s'y lance et garde des réglages distincts.
+
+## À me rapporter
+
+Pour chaque ✘ : la ligne, ce que tu as fait, ce que tu as vu, et si possible les chiffres d'OVR Metrics.
+Restent à mesurer ici, faute de pouvoir le faire sans casque : gain d'uniformes globaux pour le projecteur et le
+masque, d'une matière partagée entre les nuages, et l'écran de lancement du système (« instant splash screen »).
