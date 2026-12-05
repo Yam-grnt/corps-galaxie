@@ -52,7 +52,7 @@ const FOND := Color(0.02, 0.024, 0.04, 0.88)
 
 # Écran « À propos » (menu → Réglages) : l'avertissement et les crédits que les licences demandent d'afficher.
 const A_PROPOS := "Contenu éducatif, en fausses couleurs : formes et échelles sont simplifiées. Il ne remplace pas un avis médical.\nTa voix est comprise dans le casque : rien n'est enregistré, rien n'est envoyé.\nVoix du guide : synthèse Piper, voix « siwis » (corpus SIWIS, Université d'Édimbourg et Idiap), licence CC BY 4.0."
-const A_PROPOS_LICENCES := "Reconnaissance vocale : sherpa-onnx (k2-fsa, Apache 2.0), ONNX Runtime (Microsoft, MIT), Silero VAD (MIT), modèle français Kroko ASR (Banafo, CC BY-SA). Moteur : Godot Engine (MIT) ; extension Godot OpenXR Vendors (MIT). Textes des licences : page web de l'application."
+const A_PROPOS_LICENCES := "Reconnaissance vocale : sherpa-onnx (k2-fsa, Apache 2.0), ONNX Runtime (Microsoft, MIT), Silero VAD (MIT), modèle français Kroko ASR (Banafo, CC BY-SA). Moteur : Godot Engine (MIT) ; extensions Godot OpenXR Vendors et Godot Meta Toolkit (MIT). Textes des licences : page web de l'application."
 
 # Ce que dit le guide en dehors des fiches (chaque phrase a son enregistrement : voix/clips/p_<clé>.wav).
 const PHRASES := {
@@ -3816,7 +3816,7 @@ func _essai_comportements() -> bool:
 	_maj_carte()
 	var credits: String = carte_texte.text + carte_note.text
 	var complet := carte_titre.text == "À propos" and "1.0.0" in carte_cat.text
-	for mot: String in ["avis médical", "fausses couleurs", "SIWIS", "CC BY 4.0", "sherpa-onnx", "Apache 2.0", "ONNX Runtime", "Silero", "Kroko", "CC BY-SA", "Godot Engine", "OpenXR Vendors"]:
+	for mot: String in ["avis médical", "fausses couleurs", "SIWIS", "CC BY 4.0", "sherpa-onnx", "Apache 2.0", "ONNX Runtime", "Silero", "Kroko", "CC BY-SA", "Godot Engine", "OpenXR Vendors", "Meta Toolkit"]:
 		complet = complet and mot in credits
 	_action("recentrer")
 	_maj_carte()
