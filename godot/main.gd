@@ -52,6 +52,7 @@ const FOND := Color(0.02, 0.024, 0.04, 0.88)
 const PHRASES := {
 	"accueil": "Voici ton corps galaxie, à taille réelle. Vise un élément et clique pour que je te l'amène. Saisis-le pour le tourner, écarte les deux mains pour l'agrandir.",
 	"micro": "Je t'écoute. Dis par exemple : montre-moi un neurone.",
+	"micro_pourquoi": "Pour t'entendre, j'ai besoin du micro. Ta voix est comprise dans le casque : rien n'est enregistré, rien n'est envoyé. Le casque va te demander ton accord.",
 	"micro_coupe": "Micro coupé.",
 	"micro_refuse": "Je n'ai pas accès au micro. Tu peux l'autoriser dans les réglages du casque, ou utiliser les boutons.",
 	"micro_absent": "La reconnaissance vocale n'est pas disponible sur cet appareil. Utilise les boutons du menu.",
@@ -254,7 +255,7 @@ func _ready() -> void:
 	voix.parole.connect(func(p: bool) -> void: sons.baisser(p))
 	api = preload("res://guide_api.gd").new()
 	add_child(api)
-	api.adresse = str(reglages.get("relais", ""))
+	api.adresse = _adresse_relais(OS.has_feature("android"))
 	api.temps.connect(_temps_recu)
 	api.fini.connect(_parcours_fini)
 	# essai sur ordinateur du guide en ligne : GALAXIE_RELAIS=adresse du relais, GALAXIE_QUESTION=phrase à lui dire
@@ -295,6 +296,12 @@ func _ready() -> void:
 			_fin_intro({"corps": corps, "niveau": niveau})
 		if _arg_etude(args) != "":
 			_etude_debut(_arg_etude(args))
+
+
+## Adresse du relais du guide en ligne. La version 1 du store sort sans connexion : sur le casque elle reste vide,
+## le guide en ligne n'est donc jamais joignable et rien ne quitte l'appareil (voir store/PLAN-STORE.md).
+func _adresse_relais(sur_casque: bool) -> String:
+	return "" if sur_casque else str(reglages.get("relais", ""))
 
 
 ## Change de corps (féminin ou masculin) : les chemins et le vocabulaire du guide en dépendent.
@@ -2501,6 +2508,11 @@ func _regler_niveau(n: int) -> void:
 
 
 func _etat_voix(e: String) -> void:
+	if attente_nom and e in ["explication", "ecoute"]:
+		t_attente_nom = 0.0      # le délai d'écoute du nom ne court pas pendant l'explication ni la question du système
+	if e == "explication":
+		_dire(["p_micro_pourquoi"], PHRASES.micro_pourquoi)
+		return
 	if attente_nom and e in ["refuse", "absent"]:
 		attente_nom = false
 		intro.nom_refuse()
@@ -2977,6 +2989,7 @@ func _ecouter_nom() -> void:
 	attente_nom = true
 	t_attente_nom = 0.0
 	if not voix.micro:
+		micro_pour_nom = true
 		voix.activer_micro(guide.vocabulaire())
 
 
@@ -3014,6 +3027,9 @@ func _fin_intro(choix: Dictionary) -> void:
 	nom_guide = str(choix.get("nom", nom_guide))
 	tutoiement = bool(choix.get("tutoiement", tutoiement))
 	attente_nom = false
+	if micro_pour_nom:      # ouvert par « Dis-le-moi » seulement pour entendre un nom : on le referme
+		micro_pour_nom = false
+		voix.fermer_micro()
 	presence.apparaitre()
 	api.mode = mode_guide
 	api.nom = nom_guide
@@ -3062,6 +3078,7 @@ var nom_guide := ""                 # nom donné au guide par le visiteur
 var tutoiement := true
 var attente_nom := false            # le menu de départ attend qu'on dise le nom du guide
 var t_attente_nom := 0.0
+var micro_pour_nom := false         # le micro n'a été ouvert que pour cela : il se referme à la fin du menu de départ
 var presence: Node3D                # la présence lumineuse du guide
 var parcours_file: Array = []        # temps (parole + geste) reçus du guide en ligne, en attente d'être joués
 var temps_en_cours = null
@@ -3473,7 +3490,7 @@ func _essai() -> void:
 		if not bon:
 			print("guide : « ", c[0], " » → ", d.action, " ", noeuds[d.cible].nom if d.cible >= 0 else "", " (attendu ", c[1], " ", c[2], ")")
 			ok = false
-	ok = _essai_comportements() and ok
+	ok = await _essai_comportements() and ok
 	print("ESSAI ", "OK" if ok else "ÉCHEC", " — profondeur atteinte : ", plus_profond)
 	await get_tree().create_timer(0.2).timeout      # le temps que le son d'essai soit rendu au système
 	get_tree().quit(0 if ok else 1)
@@ -3497,6 +3514,20 @@ func _essai_nb_visibles() -> int:
 
 ## Les défauts relevés avant la mise en ligne, rejoués sans casque. Chaque vérification porte le nom de ce qu'elle
 ## protège ; l'essai échoue si l'une d'elles manque.
+## Tient lieu de l'extension de reconnaissance vocale pendant l'essai : note ce qu'on lui demande.
+class FauxMicro extends RefCounted:
+	var appels: Array = []
+	func preparer(_vocabulaire: String) -> void:
+		appels.append("preparer")
+	func ecouter(_vocabulaire: String) -> bool:
+		appels.append("ecouter")
+		return true
+	func pause(_oui: bool) -> void:
+		pass
+	func arreter() -> void:
+		appels.append("arreter")
+
+
 func _essai_comportements() -> bool:
 	var rates := PackedStringArray()
 	var nb := 0
@@ -3621,6 +3652,46 @@ func _essai_comportements() -> bool:
 			muets.append("visite " + str(v.id))
 	if not muets.is_empty():
 		rates.append("inaccessible à la voix : " + ", ".join(muets))
+	# 10. Micro : le guide dit pourquoi avant toute demande au système ; rien n'est ouvert avant la fin de l'explication.
+	nb += 1
+	var faux := FauxMicro.new()
+	var etats: Array = []
+	var note := func(e: String) -> void: etats.append(e)
+	voix.etat.connect(note)
+	voix.set("_ext", faux)
+	voix.delai_explication = 0.05
+	mode = "jeu"
+	_action("micro")
+	var avant_accord: bool = etats == ["explication"] and faux.appels.is_empty() and not voix.micro
+	var expliquee: bool = ligne_guide == PHRASES.micro_pourquoi
+	voix.taire()
+	await get_tree().create_timer(0.3).timeout
+	voix.call("_sur_pret")
+	if not (avant_accord and expliquee and voix.micro and faux.appels == ["preparer", "ecouter"] and etats == ["explication", "ecoute"]):
+		rates.append("explication avant la demande du micro")
+	voix.couper_micro()
+	# 11. Le micro ouvert par « Dis-le-moi » pour entendre un nom se referme à la fin du menu de départ.
+	nb += 1
+	faux.appels.clear()
+	mode = "intro"
+	_ecouter_nom()
+	var demande: bool = micro_pour_nom and voix.en_attente()
+	_fin_intro({"corps": corps, "niveau": niveau})
+	await get_tree().create_timer(0.3).timeout
+	if not (demande and not voix.micro and not voix.en_attente() and not micro_pour_nom and "arreter" in faux.appels and not ("preparer" in faux.appels)):
+		rates.append("micro refermé après le menu de départ")
+	voix.etat.disconnect(note)
+	voix.set("_ext", null)
+	# 12. Version sans connexion : sur le casque, l'adresse du relais est vide quel que soit le réglage enregistré.
+	nb += 1
+	var relais = reglages.get("relais")
+	reglages["relais"] = "http://exemple.invalid"
+	if not (_adresse_relais(true) == "" and _adresse_relais(false) == "http://exemple.invalid"):
+		rates.append("relais joignable sur le casque")
+	if relais == null:
+		reglages.erase("relais")
+	else:
+		reglages["relais"] = relais
 	print("comportements : ", nb - rates.size(), " / ", nb, "" if rates.is_empty() else " | ratés : " + " ; ".join(rates))
 	return rates.is_empty()
 

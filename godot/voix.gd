@@ -14,7 +14,7 @@ extends Node
 
 signal entendu(texte: String)      # une phrase complète a été reconnue
 signal partiel(texte: String)      # reconnaissance en cours
-signal etat(e: String)             # "ecoute", "coupe", "refuse", "absent"
+signal etat(e: String)             # "explication", "ecoute", "coupe", "refuse", "absent"
 signal parole(en_cours: bool)      # le guide commence ou finit de parler
 
 var micro := false                 # l'utilisateur a activé le micro
@@ -25,6 +25,8 @@ var _parle := false
 var _ext = null                    # extension Android, si présente
 var _pret := false
 var _attend_permission := false
+var _attend_explication := false    # le guide dit pourquoi il veut le micro ; la demande du système vient après
+var delai_explication := 6.0       # sans enregistrement de cette phrase : temps laissé pour lire le sous-titre
 var _suspendu := false
 var _vocabulaire := "[]"
 
@@ -117,6 +119,8 @@ func _fin_parole() -> void:
 		parole.emit(false)
 		if _ext and _pret and micro and not _suspendu:
 			_ext.pause(false)
+		if _attend_explication:
+			_demander_permission()
 
 
 # ───────── écouter ─────────
@@ -126,6 +130,33 @@ func activer_micro(vocabulaire: PackedStringArray) -> void:
 		etat.emit("absent")
 		return
 	_vocabulaire = JSON.stringify(Array(vocabulaire))      # mots à favoriser : noms des objets et synonymes
+	if _attend_explication or _attend_permission:
+		return
+	if autorise():
+		_demarrer()
+		return
+	# Première fois : le guide explique d'abord pourquoi (état « explication »), le système pose sa question ensuite.
+	_attend_explication = true
+	etat.emit("explication")
+	if not _parle:
+		await get_tree().create_timer(delai_explication).timeout
+		_demander_permission()
+
+
+## Le visiteur a-t-il déjà accordé le micro à l'application ?
+func autorise() -> bool:
+	return "android.permission.RECORD_AUDIO" in OS.get_granted_permissions()
+
+
+## Une explication ou une demande d'autorisation est-elle en cours ?
+func en_attente() -> bool:
+	return _attend_explication or _attend_permission
+
+
+func _demander_permission() -> void:
+	if not _attend_explication:
+		return
+	_attend_explication = false
 	if OS.request_permission("RECORD_AUDIO"):
 		_demarrer()
 	else:
@@ -133,10 +164,17 @@ func activer_micro(vocabulaire: PackedStringArray) -> void:
 
 
 func couper_micro() -> void:
+	fermer_micro()
+	etat.emit("coupe")
+
+
+## Ferme le micro sans rien annoncer, et renonce à une demande en cours.
+func fermer_micro() -> void:
+	_attend_explication = false
+	_attend_permission = false
 	micro = false
 	if _ext:
 		_ext.arreter()
-	etat.emit("coupe")
 
 
 func _sur_permission(permission: String, accordee: bool) -> void:
