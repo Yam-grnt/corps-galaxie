@@ -1,0 +1,197 @@
+# Fabrique l'APK de publication pour le Meta Horizon Store, signé avec la clé définitive, et l'envoie sur le canal ALPHA.
+# Se lance à la main : onglet Actions → « Fabriquer la version du store » → Run workflow.
+#
+# Secrets attendus (Settings → Secrets and variables → Actions) — voir store/SIGNATURE.md :
+#   CLE_STORE_BASE64      le fichier de la clé de signature, encodé en base 64
+#   CLE_STORE_MOTDEPASSE  son mot de passe
+#   CLE_STORE_ALIAS       le nom de la clé dans ce fichier
+#   META_APP_ID, META_APP_SECRET   facultatifs : sans eux, l'APK est fabriqué mais pas envoyé
+# La clé n'est jamais écrite dans le dépôt ; le fichier temporaire est effacé à la fin.
+name: Fabriquer la version du store
+
+on:
+  workflow_dispatch:
+    inputs:
+      code_version:
+        description: "Numéro interne de version (entier). Doit être plus grand qu'à l'envoi précédent. Vide : celui du dépôt."
+        required: false
+        default: ""
+      envoyer:
+        description: "Envoyer sur le canal ALPHA de Meta (si META_APP_ID et META_APP_SECRET existent)"
+        type: boolean
+        default: true
+      groupe_age:
+        description: "Groupe d'âge déclaré à Meta (voir store/fiche/reponses.md)"
+        type: choice
+        options: [TEENS_AND_ADULTS, MIXED_AGES, CHILDREN]
+        default: TEENS_AND_ADULTS
+      notes:
+        description: "Nouveautés de cette version (une ligne)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: store
+  cancel-in-progress: false
+
+env:
+  GODOT: 4.4.1
+  EXTENSION_XR: 4.0.0-stable
+  PIPER_VERSION: 2023.11.14-2
+  VOIX_URL: https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium
+
+jobs:
+  store:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Vérifier que la clé de signature du store est là
+        env:
+          CLE_STORE_BASE64: ${{ secrets.CLE_STORE_BASE64 }}
+          CLE_STORE_MOTDEPASSE: ${{ secrets.CLE_STORE_MOTDEPASSE }}
+          CLE_STORE_ALIAS: ${{ secrets.CLE_STORE_ALIAS }}
+        run: |
+          manque=""
+          [ -n "$CLE_STORE_BASE64" ] || manque="$manque CLE_STORE_BASE64"
+          [ -n "$CLE_STORE_MOTDEPASSE" ] || manque="$manque CLE_STORE_MOTDEPASSE"
+          [ -n "$CLE_STORE_ALIAS" ] || manque="$manque CLE_STORE_ALIAS"
+          if [ -n "$manque" ]; then
+            echo "::error::Secret(s) absent(s) :$manque. La version du store ne peut pas être signée. Crée la clé en suivant store/SIGNATURE.md, puis dépose les trois secrets dans Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+          if ! echo "$CLE_STORE_BASE64" | base64 -d > /dev/null 2>&1; then
+            echo "::error::CLE_STORE_BASE64 n'est pas du base 64 valide. Refais l'encodage en suivant store/SIGNATURE.md."
+            exit 1
+          fi
+
+      - name: Vérifier le numéro de version
+        env:
+          CODE: ${{ inputs.code_version }}
+        run: |
+          if [ -n "$CODE" ]; then
+            if ! echo "$CODE" | grep -Eq '^[1-9][0-9]*$'; then
+              echo "::error::Le numéro interne de version doit être un entier positif (reçu : « $CODE »)."
+              exit 1
+            fi
+            # seul le préréglage « Store » (preset.1) est touché
+            sed -i '/^\[preset\.1\.options\]/,$ s/^version\/code=.*/version\/code='"$CODE"'/' godot/export_presets.cfg
+          fi
+          grep -n '^version/' godot/export_presets.cfg
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Installer Godot et ses modèles d'export Android
+        run: |
+          curl -fsSL -o godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT}-stable/Godot_v${GODOT}-stable_linux.x86_64.zip"
+          unzip -q godot.zip
+          sudo mv "Godot_v${GODOT}-stable_linux.x86_64" /usr/local/bin/godot
+          curl -fsSL -o modeles.tpz "https://github.com/godotengine/godot/releases/download/${GODOT}-stable/Godot_v${GODOT}-stable_export_templates.tpz"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT}.stable"
+          unzip -q -j modeles.tpz 'templates/android*' 'templates/version.txt' -d "$HOME/.local/share/godot/export_templates/${GODOT}.stable"
+
+      - name: Ajouter l'extension OpenXR pour Meta Quest
+        run: |
+          curl -fsSL -o extension.zip "https://github.com/GodotVR/godot_openxr_vendors/releases/download/${EXTENSION_XR}/godotopenxrvendorsaddon.zip"
+          unzip -q extension.zip -d extension
+          mkdir -p godot/addons
+          cp -r extension/asset/addons/godotopenxrvendors godot/addons/
+
+      # Les enregistrements de la voix (390 Mo) ne sont pas dans le dépôt : on les refait ici, avec la même voix,
+      # à partir de godot/voix/textes.json. Ils sont gardés d'une fois sur l'autre tant que les textes ne changent pas.
+      - name: Retrouver les enregistrements de la voix déjà faits
+        uses: actions/cache@v4
+        with:
+          path: |
+            godot/voix/clips
+            godot/voix/empreintes.json
+          key: voix-${{ env.PIPER_VERSION }}-${{ hashFiles('godot/voix/textes.json', 'outils/fabriquer-voix.js') }}
+
+      - name: Enregistrer la voix du guide
+        run: |
+          curl -fsSL -o piper.tar.gz "https://github.com/rhasspy/piper/releases/download/${PIPER_VERSION}/piper_linux_x86_64.tar.gz"
+          tar -xzf piper.tar.gz -C "$RUNNER_TEMP"
+          mkdir -p "$RUNNER_TEMP/voix"
+          curl -fsSL -o "$RUNNER_TEMP/voix/fr_FR-siwis-medium.onnx" "${VOIX_URL}/fr_FR-siwis-medium.onnx"
+          curl -fsSL -o "$RUNNER_TEMP/voix/fr_FR-siwis-medium.onnx.json" "${VOIX_URL}/fr_FR-siwis-medium.onnx.json"
+          PIPER="$RUNNER_TEMP/piper/piper" PIPER_VOIX="$RUNNER_TEMP/voix/fr_FR-siwis-medium.onnx" node outils/fabriquer-voix.js --complet
+
+      - name: Réglages de l'éditeur (SDK Android, Java)
+        run: |
+          mkdir -p "$HOME/.config/godot"
+          cat > "$HOME/.config/godot/editor_settings-4.4.tres" <<REGLAGES
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+          export/android/java_sdk_path = "$JAVA_HOME"
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/debug_keystore = "$GITHUB_WORKSPACE/godot/essai.keystore"
+          export/android/debug_keystore_user = "androiddebugkey"
+          export/android/debug_keystore_pass = "android"
+          REGLAGES
+          sed -i 's/^          //' "$HOME/.config/godot/editor_settings-4.4.tres"
+
+      - name: Essais automatiques (sans casque)
+        working-directory: godot
+        run: |
+          godot --headless --import || true
+          godot --headless --xr-mode off -- --essai
+          godot --headless --xr-mode off -s ../outils/essai-guide.gd
+
+      - name: Fabriquer et signer l'APK de publication
+        working-directory: godot
+        env:
+          CLE_STORE_BASE64: ${{ secrets.CLE_STORE_BASE64 }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_USER: ${{ secrets.CLE_STORE_ALIAS }}
+          GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD: ${{ secrets.CLE_STORE_MOTDEPASSE }}
+        run: |
+          umask 077
+          echo "$CLE_STORE_BASE64" | base64 -d > "$RUNNER_TEMP/store.keystore"
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$RUNNER_TEMP/store.keystore"
+          mkdir -p build
+          timeout 40m godot --headless --install-android-build-template --export-release "Store" build/corps-galaxie-store.apk
+          if [ ! -s build/corps-galaxie-store.apk ]; then
+            echo "::error::Godot n'a pas produit l'APK. Cause la plus fréquente : mot de passe ou alias de la clé incorrect (secrets CLE_STORE_MOTDEPASSE, CLE_STORE_ALIAS)."
+            exit 1
+          fi
+
+      - name: Effacer la clé de signature de la machine
+        if: always()
+        run: rm -f "$RUNNER_TEMP/store.keystore"
+
+      - name: Vérifier l'APK (signature v2, manifeste, taille)
+        run: outils/verifier-apk.sh godot/build/corps-galaxie-store.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: corps-galaxie-store
+          path: godot/build/corps-galaxie-store.apk
+          retention-days: 7
+
+      - name: Envoyer sur le canal ALPHA de Meta
+        if: ${{ inputs.envoyer }}
+        env:
+          META_APP_ID: ${{ secrets.META_APP_ID }}
+          META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
+          GROUPE_AGE: ${{ inputs.groupe_age }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          if [ -z "$META_APP_ID" ] || [ -z "$META_APP_SECRET" ]; then
+            echo "::warning::META_APP_ID ou META_APP_SECRET absent : l'APK n'est pas envoyé à Meta. Il est disponible dans les fichiers produits par cette exécution (corps-galaxie-store)."
+            exit 0
+          fi
+          # outil en ligne de commande de Meta, version Linux (adresse donnée par la documentation officielle)
+          curl -fsSL -o "$RUNNER_TEMP/ovr-platform-util" "https://www.oculus.com/download_app/?id=5159709737372459&access_token=OC%7C5159709737372459%7C"
+          chmod +x "$RUNNER_TEMP/ovr-platform-util"
+          "$RUNNER_TEMP/ovr-platform-util" upload-quest-build \
+            --app-id "$META_APP_ID" --app-secret "$META_APP_SECRET" \
+            --apk godot/build/corps-galaxie-store.apk \
+            --channel alpha --age-group "$GROUPE_AGE" \
+            --notes "${NOTES:-Version de test}" --disable-progress-bar

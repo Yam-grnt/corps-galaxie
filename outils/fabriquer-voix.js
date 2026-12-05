@@ -3,12 +3,15 @@
 //
 // Usage :  1) godot --headless --xr-mode off -- --exporter-textes     (écrit godot/voix/textes.json)
 //          2) node outils/fabriquer-voix.js                           (écrit godot/voix/clips/*.wav)
+//             … --complet : échoue s'il manque un seul enregistrement (version du store)
 // Seuls les textes nouveaux ou modifiés sont refaits (godot/voix/empreintes.json garde la trace de ce qui a été dit).
 // Voix : Piper « fr_FR-siwis-medium » (corpus SIWIS, licence CC-BY 4.0, à citer dans les crédits).
 'use strict';
 const fs = require('fs'), path = require('path'), { spawnSync } = require('child_process'), crypto = require('crypto');
 const racine = path.join(__dirname, '..'), voix = path.join(racine, 'godot', 'voix'), clips = path.join(voix, 'clips');
-const piper = path.join(racine, '.toolchain', 'piper', 'piper.exe'), modele = path.join(racine, '.toolchain', 'voix', 'fr_FR-siwis-medium.onnx');
+// Ailleurs que sur le PC de fabrication (chaîne GitHub Actions, Linux) : PIPER et PIPER_VOIX donnent les chemins.
+const piper = process.env.PIPER || path.join(racine, '.toolchain', 'piper', 'piper.exe');
+const modele = process.env.PIPER_VOIX || path.join(racine, '.toolchain', 'voix', 'fr_FR-siwis-medium.onnx');
 fs.mkdirSync(clips, { recursive: true });
 const textes = JSON.parse(fs.readFileSync(path.join(voix, 'textes.json'), 'utf8'));
 const fichierEmpreintes = path.join(voix, 'empreintes.json');
@@ -40,3 +43,4 @@ if (lignes.length) {
 let octets = 0, manquants = 0;
 for (const cle of Object.keys(textes)) { const f = path.join(clips, cle + '.wav'); if (fs.existsSync(f)) octets += fs.statSync(f).size; else manquants++; }
 console.log('durée totale : ' + (octets / 44100 / 60).toFixed(1) + ' min, manquants : ' + manquants);
+if (manquants && process.argv.includes('--complet')) { console.error('Il manque ' + manquants + ' enregistrements : la version du store ne peut pas être fabriquée.'); process.exit(1); }
