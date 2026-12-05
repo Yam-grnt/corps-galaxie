@@ -16,13 +16,13 @@ extends RefCounted
 ##           "proposer"   la chose n'existe pas telle quelle : proposer `cible` (clip `cle`, phrase `texte`)
 ##           "decrire"    redire où l'on est, au niveau d'explication courant
 ##           "niveau"     le niveau d'explication a changé (déjà appliqué), puis redire
-##           "visite"     lancer une visite guidée ; `cle` = sang, nerfs, oxygene, digestion, defenses, sommeil, ou ""
+##           "visite"     lancer une visite guidée ; `cle` = sang, nerfs, oxygene, digestion, defenses, sommeil, echelles, ou ""
 ##           "suivant" / "precedent"   étape suivante / précédente de la visite
 ##           "quitter_visite"          quitter la visite en cours
 ##           "recentrer"  remettre le modèle devant soi
 ##           "etiquettes" afficher (`cle` = "oui") ou cacher (`cle` = "non") les noms
 ##           "filtre"     ne montrer qu'un système ; `cle` = tout, sang, nerfs, oxygene, digestion, squelette, muscles,
-##                        hormones, defenses, urinaire, reproduction, sens
+##                        hormones, defenses, urinaire, reproduction, sens, mouvement, arteres, veines, peau
 ##           "retour"     revenir au corps entier
 ##           "remonter"   remonter d'un niveau
 ##           "oui" / "non"  réponse à une proposition
@@ -91,22 +91,24 @@ const SYNONYMES := [
 ]
 
 # La chose demandée n'existe pas telle quelle : le guide le dit et propose ce qui s'en rapproche, sans partir.
-# (L'ordre compte : le rang de chaque ligne donne le nom de son enregistrement, proche_<rang>.)
+# Le nombre en fin de ligne donne le nom de l'enregistrement (proche_<rang>) : il ne change jamais, même quand une
+# ligne est retirée. Les rangs 3, 5, 6, 25, 28 et 32 ont été retirés : un synonyme exact les masquait.
 const PROCHES := [
-	["os", "Ostéon", "un os entier"], ["squelette", "Ostéon", "le squelette"], ["dent", "Hydroxyapatite", "les dents"],
-	["muscle", "Faisceau musculaire", "un muscle entier"], ["sang", "Vaisseau sanguin", "le sang en tant que tel"],
-	["artère", "Vaisseau sanguin", "une artère précise"], ["veine", "Vaisseau sanguin", "une veine précise"],
-	["cellule", "Neurone", "une cellule générique"], ["gène", "ADN", "un gène précis"], ["génome", "ADN", "le génome entier"],
-	["chromosome", "Fibre de chromatine", "un chromosome entier"], ["énergie", "Mitochondrie", "l'énergie en tant que telle"],
-	["respiration", "Alvéole pulmonaire", "la respiration"], ["digestion", "Estomac", "la digestion"],
-	["vue", "Rétine", "la vue"], ["vision", "Rétine", "la vision"], ["sucre", "Glucose", "le sucre en général"],
-	["graisse", "Phospholipide", "la graisse"], ["cheveu", "Kératine", "les cheveux"], ["ongle", "Kératine", "les ongles"],
-	["microbiote", "Bactérie intestinale", "le microbiote entier"], ["immunité", "Lymphocyte", "le système immunitaire"],
-	["globule blanc", "Lymphocyte", "les globules blancs en général"], ["atome", "Atome de carbone", "un atome générique"],
-	["molécule", "Eau (H₂O)", "une molécule générique"], ["noyau", "Noyau", "le mot noyau tout seul"],
-	["pensée", "Cortex cérébral", "la pensée"], ["mémoire", "Cortex cérébral", "la mémoire"], ["nerf", "Axone myélinisé", "un nerf entier"],
-	["liaison", "Synapse", "les liaisons en général"], ["connexion", "Synapse", "les connexions en général"],
-	["quark", "Quark up", "le mot quark tout seul"], ["protéine", "Protéine", ""], ["acide aminé", "Glycine", "un acide aminé générique"],
+	["os", "Ostéon", "un os entier", 0], ["squelette", "Ostéon", "le squelette", 1],
+	["dent", "Hydroxyapatite", "les dents", 2], ["sang", "Vaisseau sanguin", "le sang en tant que tel", 4],
+	["cellule", "Neurone", "une cellule générique", 7], ["gène", "ADN", "un gène précis", 8],
+	["génome", "ADN", "le génome entier", 9], ["chromosome", "Fibre de chromatine", "un chromosome entier", 10],
+	["énergie", "Mitochondrie", "l'énergie en tant que telle", 11],
+	["respiration", "Alvéole pulmonaire", "la respiration", 12], ["digestion", "Estomac", "la digestion", 13],
+	["vue", "Rétine", "la vue", 14], ["vision", "Rétine", "la vision", 15], ["sucre", "Glucose", "le sucre en général", 16],
+	["graisse", "Phospholipide", "la graisse", 17], ["cheveu", "Kératine", "les cheveux", 18],
+	["ongle", "Kératine", "les ongles", 19], ["microbiote", "Bactérie intestinale", "le microbiote entier", 20],
+	["immunité", "Lymphocyte", "le système immunitaire", 21],
+	["globule blanc", "Lymphocyte", "les globules blancs en général", 22],
+	["atome", "Atome de carbone", "un atome générique", 23], ["molécule", "Eau (H₂O)", "une molécule générique", 24],
+	["pensée", "Cortex cérébral", "la pensée", 26], ["mémoire", "Cortex cérébral", "la mémoire", 27],
+	["liaison", "Synapse", "les liaisons en général", 29], ["connexion", "Synapse", "les connexions en général", 30],
+	["quark", "Quark up", "le mot quark tout seul", 31], ["acide aminé", "Glycine", "un acide aminé générique", 33],
 ]
 
 # Mots qui trahissent quelqu'un qui connaît déjà le sujet : ils font monter l'estimation du niveau.
@@ -143,7 +145,8 @@ const MOTS_VIDES := ["le", "la", "les", "l", "un", "une", "des", "du", "de", "d"
 	"peux", "peut", "pourrai", "veux", "voudrai", "aimerai", "voir", "vois", "voi", "va", "vas", "aller", "allon", "montre", "montrer",
 	"montrez", "montrent", "montron", "monte", "emmene", "amene", "maintenant", "encore", "aussi", "juste", "petit", "peu", "ici",
 	"la bas", "cette", "cet", "ces", "sur", "dans", "vers", "pour", "avec", "ou", "quoi", "comment", "dis", "dit", "explique", "repete", "raconte", "decri", "redi", "parle", "cherche", "trouve",
-	"zoom", "zoome", "affiche", "direction", "vraiment", "beaucoup", "comme", "mais", "par", "lui", "leur", "se", "si", "sui", "suis", "ai", "as", "ont", "sont", "etre", "avoir", "fait", "faire", "tout"]
+	"zoom", "zoome", "affiche", "direction", "vraiment", "beaucoup", "comme", "mais", "par", "lui", "leur", "se", "si", "sui", "suis", "ai", "as", "ont", "sont", "etre", "avoir", "fait", "faire", "tout",
+	"truc", "chose", "machin"]
 
 # Mots courants qui ressemblent de trop près à un nom du modèle : jamais rapprochés « à une lettre près ».
 const MOTS_COURANTS := ["serie", "routine", "timide", "racine", "insulte", "serveur", "cerceau", "proto", "photon", "bouton", "mouton",
@@ -171,7 +174,8 @@ const BANAL := ["bonjour", "bonsoir", "salut", "coucou", "hello", "merci", "merc
 
 # Filtres : [identifiant, façons de le demander]. Demandés avec « montre », « affiche », « seulement »…
 const FILTRES := [
-	["sang", ["le sang", "la circulation", "circulation sanguine", "système sanguin", "système circulatoire", "les vaisseaux", "les veines", "les artères"]],
+	["sang", ["le sang", "la circulation", "circulation sanguine", "système sanguin", "système circulatoire", "les vaisseaux", "les veines et les artères",
+		"les artères et les veines"]],
 	["nerfs", ["les nerfs", "système nerveux", "le système nerveux"]],
 	["oxygene", ["l'oxygène", "la respiration", "système respiratoire", "l'air", "le souffle"]],
 	["digestion", ["la digestion", "système digestif", "tube digestif", "appareil digestif"]],
@@ -182,6 +186,10 @@ const FILTRES := [
 	["urinaire", ["système urinaire", "appareil urinaire", "l'urine", "les urines", "les reins et la vessie"]],
 	["reproduction", ["la reproduction", "système reproducteur", "appareil reproducteur", "appareil génital"]],
 	["sens", ["les sens", "les cinq sens", "les 5 sens", "organes des sens", "les organes des sens"]],
+	["mouvement", ["le mouvement", "les mouvements", "l'appareil locomoteur", "appareil locomoteur"]],
+	["arteres", ["les artères", "seulement les artères", "le cœur et les artères"]],
+	["veines", ["les veines", "seulement les veines"]],
+	["peau", ["la peau seule", "seulement la peau", "uniquement la peau", "rien que la peau"]],
 	["tout", ["tout le corps", "tous les systèmes", "sans filtre", "enlève le filtre", "enlève les filtres", "retire le filtre",
 		"plus de filtre", "tout afficher", "affiche tout", "montre tout", "montre moi tout", "tout montrer", "remets tout", "remet tout"]],
 ]
@@ -197,7 +205,21 @@ const THEMES := [
 	["digestion", ["digestion", "digestif", "repas", "aliment", "aliments"]],
 	["defenses", ["défense", "défenses", "immunitaire", "immunité", "microbe", "microbes"]],
 	["sommeil", ["sommeil", "nuit", "dormir", "dort", "dors", "rêve", "rêves"]],
+	["echelles", ["échelle", "échelles", "tailles", "infiniment petit", "du corps au quark", "jusqu'au quark", "jusqu'aux quarks"]],
 ]
+
+# Marqueurs d'une vraie question. Une phrase qui en porte un n'est pas un ordre, sauf si elle est très courte
+# (« c'est quoi », « quelle visite ») : « pourquoi le cœur ne s'arrête jamais » ne doit pas faire taire le guide.
+const MARQUEURS_QUESTION := ["pourquoi", "comment", "combien", "est-ce que", "est-ce qu'", "qu'est-ce", "c'est quoi", "quel", "quelle",
+	"quels", "quelles", "à quoi", "quand"]
+
+# Demandes polies tournées en question (« peux-tu me montrer le cœur ? ») : ce sont des ordres.
+const POLITESSE := ["peux tu", "tu peux", "pouvez vous", "vous pouvez", "pourrais tu", "tu pourrais", "pourriez vous", "veux tu",
+	"voudrais tu", "on peut"]
+
+# Le visiteur parle de sa santé : une parole à entendre, jamais un voyage ni un ordre.
+const PERSO := ["j'ai mal", "mal au", "mal à", "mal aux", "fait mal", "font mal", "douleur", "douleurs", "malade", "maladie",
+	"je saigne", "envie de vomir", "la nausée", "des nausées", "la tête qui tourne"]
 
 var _phon_formes := {}      # forme écrite → [" normalisée ", " phonétique " ou ""]
 var _homophones: Array = []
@@ -206,7 +228,6 @@ var _vides := {}
 var _courants := {}
 var _banal := {}
 var _re_par: RegEx
-var _re_non_alnum: RegEx
 static var _re_phon: Array = []
 
 
@@ -227,12 +248,11 @@ func _init(noms_modele: PackedStringArray, atteignables: PackedByteArray) -> voi
 		if par_nom.has(cible):
 			_ajouter_exact(normaliser(s[0]), par_nom[cible])
 			_noter_a_entendre(s[0])
-	for j in PROCHES.size():
-		var p: Array = PROCHES[j]
+	for p: Array in PROCHES:
 		var cible := normaliser(p[1])
-		if par_nom.has(cible) and p[2] != "":
+		if par_nom.has(cible):
 			var cle := normaliser(p[0])
-			proche.append([cle, par_nom[cible], p[2], "proche_%d" % j, phonetique_phrase(cle), cle.count(" ") + 1])
+			proche.append([cle, par_nom[cible], p[2], "proche_%d" % p[3], phonetique_phrase(cle), cle.count(" ") + 1])
 	for h: Array in HOMOPHONES:
 		_homophones.append([" " + normaliser(h[0]) + " ", " " + normaliser(h[1]) + " "])
 	for h: Array in HOMOPHONES_EN_DEMANDE:
@@ -493,12 +513,16 @@ func _forme(f: String) -> Array:
 
 var _p := ""       # phrase en cours, normalisée, entre deux espaces
 var _pp := ""      # la même, mot à mot en phonétique
+var _utiles := PackedStringArray()      # ses mots pleins (ni articles, ni verbes de demande)
 
 func _poser(p: String) -> void:
 	_p = " " + p + " "
 	var pf := PackedStringArray()
+	_utiles.clear()
 	for w in p.split(" ", false):
 		pf.append(phonetique(w))
+		if not _vides.has(w):
+			_utiles.append(w)
 	_pp = " " + " ".join(pf) + " "
 
 
@@ -514,6 +538,18 @@ func _longueur_forme(formes: Array) -> int:
 		if (k[2] as int) > long and (_p.contains(k[0]) or (k[1] != "" and _pp.contains(k[1]))):
 			long = k[2]
 	return long
+
+
+## La phrase ne fait-elle que nommer cette chose (« un globule rouge », « c'est quoi un neurone ») ? Faux dès qu'elle
+## dit autre chose (« pourquoi le cœur ne s'arrête jamais »).
+func _designe(cle: String) -> bool:
+	if _utiles.is_empty():
+		return false
+	var mots_cle := cle.split(" ", false)
+	for w in _utiles:
+		if not mots_cle.has(w):
+			return false
+	return true
 
 
 func _d(action: String, cible := -1, cle := "", texte := "") -> Dictionary:
@@ -536,11 +572,20 @@ func comprendre(phrase_brute: String, en_attente := false) -> Dictionary:
 	p = _remplacer(p, _homophones)
 	_poser(p)
 	var nb_mots := p.count(" ") + 1
+	# Une vraie question (« pourquoi… », « combien… », point d'interrogation) n'est jamais exécutée comme un ordre, sauf
+	# si elle est très courte ou si c'est une demande polie. Un mot-commande isolé (« stop », « continue », « recule »)
+	# ne vaut que dans une phrase courte : il se glisse trop facilement dans une phrase ordinaire.
+	var question := (_contient(p, MARQUEURS_QUESTION) or phrase_brute.strip_edges().ends_with("?")) \
+			and nb_mots > 3 and not _contient(p, POLITESSE)
+	var courte := nb_mots <= 4 or _utiles.size() <= 2
+	var ordre := courte and not question
 	# visite en cours : quitter, avancer, reculer
-	if _contient(p, ["visite", "visites", "démo", "parcours"]) and _contient(p, ["quitte", "quitter", "arrête", "arrêter", "arrêtez",
-			"stop", "stoppe", "termine", "terminer", "fin de", "finis", "sors de", "sortir de", "annule", "interromps", "coupe"]):
+	if not question and _contient(p, ["visite", "visites", "démo", "parcours"]) and _contient(p, ["quitte", "quitter", "arrête",
+			"arrêter", "arrêtez", "stop", "stoppe", "termine", "terminer", "fin de", "finis", "sors de", "sortir de", "annule",
+			"interromps", "coupe"]):
 		return _d("quitter_visite")
-	if _contient(p, ["silence", "tais toi", "tais-toi", "taisez-vous", "chut", "stop", "arrête", "arrêter", "ça suffit", "la ferme"]):
+	if ordre and _contient(p, ["silence", "tais toi", "tais-toi", "taisez-vous", "chut", "stop", "arrête", "arrêter", "ça suffit",
+			"la ferme"]):
 		return _d("silence")
 	if en_attente:
 		if _contient(p, ["oui", "ouais", "d'accord", "ok", "vas-y", "allons-y", "volontiers", "on y va", "je veux bien", "avec plaisir",
@@ -562,40 +607,53 @@ func comprendre(phrase_brute: String, en_attente := false) -> Dictionary:
 		niveau = mini(NIVEAUX.size() - 1, niveau + 1)
 		return _d("niveau")
 	if _contient(p, ["aide", "aide moi", "que puis-je dire", "que puis-je demander", "comment ça marche", "quoi dire",
-			"qu'est-ce que je peux dire", "qu'est-ce que je peux demander", "qu'est-ce que tu sais faire", "que sais-tu faire"]):
+			"qu'est-ce que je peux dire", "qu'est-ce que je peux demander", "qu'est-ce que tu sais faire", "que sais-tu faire"]) \
+			and nb_mots <= 8 and not _contient(p, PERSO) and _trouver(exact, p).is_empty():
 		return _d("aide")
-	if _contient(p, ["étape précédente", "étapes précédentes", "précédent", "précédente", "étape d'avant", "l'étape d'avant",
-			"reviens à l'étape", "retour à l'étape", "étape arrière"]):
+	if not question and (_contient(p, ["étape précédente", "étapes précédentes", "étape d'avant", "l'étape d'avant", "reviens à l'étape",
+			"retour à l'étape", "étape arrière"]) or (courte and _contient(p, ["précédent", "précédente"]))):
 		return _d("precedent")
-	if _contient(p, ["étape suivante", "étapes suivantes", "suivant", "suivante", "continue", "continuer", "continuez", "continuons",
-			"la suite", "ensuite", "passe à la suite", "prochaine étape", "étape d'après", "next"]):
+	if not question and (_contient(p, ["étape suivante", "étapes suivantes", "passe à la suite", "prochaine étape", "étape d'après"])
+			or (courte and _contient(p, ["suivant", "suivante", "continue", "continuer", "continuez", "continuons", "la suite", "ensuite",
+			"next"]))):
 		return _d("suivant")
-	if _contient(p, ["recentre", "recentrer", "recentrez", "re centre", "au centre", "remets devant moi", "remet devant moi",
+	if ordre and _contient(p, ["recentre", "recentrer", "recentrez", "re centre", "au centre", "remets devant moi", "remet devant moi",
 			"remettre devant moi", "mets devant moi", "devant moi", "replace", "replacer", "replacez", "recadre", "ramène devant",
 			"reviens devant", "remets le devant", "remets-toi devant"]):
 		return _d("recentrer")
-	if _contient(p, ["étiquette", "étiquettes", "les noms", "le nom des", "légende", "légendes"]):
+	if not question and _contient(p, ["étiquette", "étiquettes", "les noms", "le nom des", "légende", "légendes"]):
 		var cacher := _contient(p, ["cache", "cacher", "cachez", "enlève", "enlever", "masque", "masquer", "retire", "retirer", "sans",
 				"plus de", "plus d'", "désactive", "supprime", "efface", "ôte", "vire", "pas de", "pas d'", "éteins"])
 		return _d("etiquettes", -1, "non" if cacher else "oui")
+	# sa santé : ni voyage ni ordre (« j'ai mal au cœur » n'est pas « montre-moi le cœur »)
+	if _contient(p, PERSO):
+		return _d("libre", -1, "", phrase_brute)
 	# visites guidées
 	var theme := ""
 	for t: Array in THEMES:
 		if _contient(p, t[1]):
 			theme = t[0]
 			break
-	if _contient(p, ["visite", "visites", "visite guidée", "démo", "parcours guidé"]):
+	var lancer := _contient(p, ["lance", "lancer", "lancez", "raconte", "racontez", "commence", "démarre", "montre", "propose"])
+	if _contient(p, ["visite", "visites", "visite guidée", "démo", "parcours guidé"]) \
+			and (not question or _contient(p, ["quelle", "quelles"])):
 		return _d("visite", -1, theme)
-	if _contient(p, ["sommeil", "dort", "dormir", "dors", "rêve", "nuit de sommeil", "une nuit"]):
+	# le sommeil sans le mot « visite » : il faut un verbe (« raconte-moi une nuit de sommeil »), pas une simple mention
+	if theme == "sommeil" and lancer and not question and _contient(p, ["sommeil", "dort", "dormir", "dors", "rêve", "nuit de sommeil",
+			"une nuit"]):
 		return _d("visite", -1, "sommeil")
-	if _contient(p, ["reviens au corps", "retour au corps", "corps entier", "retour au début", "recommence", "accueil",
-			"reviens au début", "revenir au corps", "le corps humain", "retourne au corps", "revenir au début", "corps humain"]):
+	var demande := _contient(p, DEMANDE)
+	# revenir au corps : un ordre explicite, ou « le corps humain » demandé ou dit tout seul
+	if not question and (_contient(p, ["reviens au corps", "retour au corps", "retour au début", "recommence", "reviens au début",
+			"revenir au corps", "retourne au corps", "revenir au début"])
+			or (_contient(p, ["corps entier", "le corps humain", "corps humain", "accueil"])
+			and (demande or _contient(p, VERBES_FILTRE) or _designe("le corp humain entier accueil")))):
 		return _d("retour")
-	if _contient(p, ["remonte", "remonter", "niveau au-dessus", "sors", "sortir", "recule", "reculer", "dézoome", "dézoomer",
+	if ordre and _contient(p, ["remonte", "remonter", "niveau au-dessus", "sors", "sortir", "recule", "reculer", "dézoome", "dézoomer",
 			"dézoom", "en arrière"]):
 		return _d("remonter")
 	# filtres : « montre le sang », « seulement les nerfs », « montre tout »
-	if _contient(p, VERBES_FILTRE) and not _contient(p, ["atome", "molécule", "noyau"]):
+	if not question and _contient(p, VERBES_FILTRE) and not _contient(p, ["atome", "molécule", "noyau"]):
 		var f_mieux := ""
 		var f_long := 0
 		for f: Array in FILTRES:
@@ -610,7 +668,6 @@ func comprendre(phrase_brute: String, en_attente := false) -> Dictionary:
 		if f_mieux != "" and (nomme.is_empty() or (nomme[0] as String).length() <= f_long):
 			return _d("filtre", -1, f_mieux)
 	# une chose du modèle, nommée
-	var demande := _contient(p, DEMANDE)
 	if demande:
 		p = _remplacer(p, _homophones_demande)
 		_poser(p)
@@ -618,17 +675,23 @@ func comprendre(phrase_brute: String, en_attente := false) -> Dictionary:
 		if _p.contains(" " + mot + " "):
 			_noter(0.25)
 			break
+	# On ne part que si la phrase est une demande (« montre-moi… ») ou ne fait que nommer la chose (« un globule
+	# rouge ») ; une vraie question doit en plus ne rien dire d'autre (« c'est quoi un neurone »).
 	var e := _trouver(exact, p)
+	if not e.is_empty() and not ((demande and not question) or _designe(e[0])):
+		return _d("libre", -1, "question" if question or demande else "", phrase_brute)
 	if not e.is_empty() and (e[0] as String).length() <= 3 and nb_mots == 1 and not ["adn", "arn", "atp", "co2", "o2"].has(e[0]):
 		return _d("rien")
 	if not e.is_empty():
 		return _d("aller", e[1])
 	var n := _trouver(proche, p)
+	if not n.is_empty() and not ((demande and not question) or _designe(n[0])):
+		return _d("libre", -1, "question" if question or demande else "", phrase_brute)
 	if not n.is_empty() and (n[0] as String).length() <= 3 and nb_mots == 1:
 		return _d("rien")
 	if not n.is_empty():
 		return _d("proposer", n[1], n[3], "Le modèle ne contient pas %s. Ce qui s'en rapproche le plus : %s." % [n[2], noms[n[1]]])
-	if not _banal.has(p):
+	if not _banal.has(p) and (not question or _utiles.size() <= 2):
 		var mots := p.split(" ", false)
 		e = _approcher(exact, mots, demande, true)
 		if not e.is_empty():
@@ -636,12 +699,14 @@ func comprendre(phrase_brute: String, en_attente := false) -> Dictionary:
 		n = _approcher(proche, mots, demande, false)
 		if not n.is_empty():
 			return _d("proposer", n[1], n[3], "Le modèle ne contient pas %s. Ce qui s'en rapproche le plus : %s." % [n[2], noms[n[1]]])
-	if _contient(p, ["c'est quoi", "qu'est-ce que c'est", "qu'est-ce que je vois", "qu'est-ce que c'est que ça", "c'est quoi ça", "explique", "où suis-je", "où sommes-nous",
-			"où on est", "je suis où", "on est où", "répète", "redis", "décris", "raconte", "dis moi", "parle moi", "qu'est-ce que je regarde"]):
+	# « c'est quoi ? », « répète » : redire où l'on est — mais « c'est quoi la suite » est une question, pas cette demande
+	if _utiles.is_empty() and _contient(p, ["c'est quoi", "qu'est-ce que c'est", "qu'est-ce que je vois", "qu'est-ce que c'est que ça",
+			"c'est quoi ça", "explique", "où suis-je", "où sommes-nous", "où on est", "je suis où", "on est où", "répète", "redis", "décris",
+			"raconte", "dis moi", "parle moi", "qu'est-ce que je regarde"]):
 		return _d("decrire")
 	if _contient(p, ["oui", "non", "merci", "d'accord", "ok"]) or _est_banal(p):
 		return _d("rien")
-	return _d("libre", -1, "question" if demande or _contient(p, QUESTION) else "", phrase_brute)
+	return _d("libre", -1, "question" if demande or question or _contient(p, QUESTION) else "", phrase_brute)
 
 
 ## Politesse, hésitation ou mot isolé : rien qui s'adresse vraiment au guide.

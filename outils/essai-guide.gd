@@ -113,6 +113,24 @@ const CAS := [
 	["montre tout", "filtre", "tout"], ["montre-moi tout", "filtre", "tout"], ["montre le système urinaire", "filtre", "urinaire"],
 	["montre la reproduction", "filtre", "reproduction"], ["montre les sens", "filtre", "sens"], ["seulement le système nerveux", "filtre", "nerfs"],
 	["montre-moi le système immunitaire", "filtre", "defenses"], ["enlève le filtre", "filtre", "tout"],
+	["montre les veines", "filtre", "veines"], ["montre les artères", "filtre", "arteres"], ["montre le mouvement", "filtre", "mouvement"],
+	["seulement la peau", "filtre", "peau"], ["montre la peau seule", "filtre", "peau"], ["montre la peau", "aller", "Peau"],
+	["montre-moi les veines et les artères", "filtre", "sang"], ["montre l'appareil locomoteur", "filtre", "mouvement"],
+	["lance la visite des échelles", "visite", "echelles"], ["visite du corps au quark", "visite", "echelles"], ["quelle visite", "visite", ""],
+	["montre le corps humain", "retour", ""], ["le corps humain", "retour", ""], ["arrête de parler s'il te plaît", "silence", ""],
+	["passe à l'étape suivante s'il te plaît", "suivant", ""], ["tu peux arrêter la visite ?", "quitter_visite", ""],
+	# ── des questions et des phrases ordinaires qui contiennent un mot-commande : ni ordre, ni voyage
+	["pourquoi le cœur ne s'arrête jamais", "libre", ""], ["combien de cellules dans le corps humain", "libre", ""],
+	["pourquoi est-ce qu'on dort", "libre", ""], ["à quoi servent les rêves", "libre", ""], ["c'est quoi la suite", "libre", ""],
+	["quels sont les noms des os", "libre", ""], ["j'ai mal au cœur", "libre", ""], ["j'ai mal à la tête", "libre", ""],
+	["et ensuite que devient le sang", "libre", ""], ["comment ça marche un neurone", "libre", ""],
+	["est-ce que les globules rouges ont un noyau", "libre", ""], ["le cœur ne s'arrête jamais", "libre", ""],
+	["pourquoi tu t'arrêtes", "libre", ""], ["j'ai bien dormi cette nuit", "libre", ""], ["je veux dormir", "libre", ""],
+	["un globule rouge et un neurone", "libre", ""],
+	# ── des questions qui ne font que nommer une chose, et des demandes polies : on y va
+	["c'est quoi un neurone", "aller", "Neurone"], ["où est le cœur", "aller", "Cœur"], ["qu'est-ce que l'ADN", "aller", "ADN"],
+	["peux-tu me montrer le cœur ?", "aller", "Cœur"], ["est-ce que tu peux me montrer le foie", "aller", "Foie"],
+	["et le foie ?", "aller", "Foie"], ["c'est quoi ce truc", "decrire", ""],
 	# ── questions hors du modèle
 	["la tour Eiffel", "libre", ""], ["pourquoi le ciel est bleu", "libre", ""], ["comment fonctionne un vaccin", "libre", ""],
 	# ── phrases banales : rien ne doit se passer
