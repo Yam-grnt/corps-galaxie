@@ -7,7 +7,8 @@ extends Node
 ## en dictée libre). Elle rend ce qu'elle entend tel quel, fautes comprises ; le vocabulaire du projet lui est transmis
 ## pour qu'elle le favorise, et c'est guide.gd qui rapproche ce texte de ce qu'il connaît.
 ## Pendant que le guide parle, le micro est en pause : il ne s'écoute pas lui-même. Quand l'application passe en
-## arrière-plan, l'extension rend le micro au système et le reprend au retour.
+## arrière-plan, l'extension rend le micro au système et le reprend au retour ; la phrase en cours du guide est
+## suspendue, et reprend là où elle s'était arrêtée.
 ## Sur un appareil sans cette extension (ordinateur, autre casque), le guide parle mais n'écoute pas :
 ## on le commande alors par les boutons.
 
@@ -182,10 +183,10 @@ func _sur_erreur(message: String) -> void:
 		etat.emit("refuse")
 
 
-## Casque retiré ou menu système ouvert : on se tait et on n'écoute plus.
+## Casque retiré ou menu système ouvert : la phrase en cours est suspendue (elle reprendra au retour, sans qu'une
+## étape de visite soit sautée) et on n'écoute plus.
 func suspendre(oui: bool) -> void:
 	_suspendu = oui
-	if oui:
-		taire()
+	_lecteur.stream_paused = oui
 	if _ext and _pret and micro:
-		_ext.pause(oui)
+		_ext.pause(oui or _parle)      # au retour, si le guide reprend sa phrase, le micro attend qu'il ait fini

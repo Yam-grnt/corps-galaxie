@@ -34,6 +34,9 @@ const MAX_OBJETS := 500
 const NB_BILLES := 150
 const MAX_POINTS := 340000  # plafond ; le budget réel s'adapte à la fréquence d'images
 const MIN_POINTS := 90000
+const DT_MAX := 0.05        # (s) pas de temps maximal d'une image : après une pause, rien ne saute
+const TENUE_MENU := 0.5     # (s) B ou Y tenu au moins ce temps : le menu s'ouvre, au lieu du retour au corps
+const ATTENTE_MAX := 3.0    # (s) au lancement, on n'attend pas plus longtemps que la tête soit immobile
 const ENTREE := 0.15        # on entre dans un enfant dès que son rayon dépasse 15 cm autour du point manipulé
 const NIVEAUX := ["simple", "standard", "approfondi"]
 const NOMS_NIVEAUX := ["Enfant", "Curieux", "Scientifique"]
@@ -80,6 +83,9 @@ const PHRASES := {
 	"etiquettes_non": "Je cache les noms.",
 	"mixte_absent": "La réalité mixte n'est pas disponible sur ce casque.",
 }
+
+# Affiché au lancement, sans voix, le temps de savoir où est « devant ».
+const ATTENTE := "Le corps galaxie\nRegarde droit devant toi, un instant…"
 
 class Noeud:
 	var nom: String
@@ -156,11 +162,7 @@ var flux := 0.0
 var foyer_lum := Vector4.ZERO       # projecteur : (centre, rayon) dans la pièce
 var mode := "jeu"                   # "intro" pendant l'introduction et le menu de départ
 var intro: Node3D
-var sous_menu := ""                 # "", "visites" ou "filtres"
-var p_visites: Node3D
-var p_filtres: Node3D
 var p_visite: Node3D                # barre de la visite en cours : précédente, suivante, quitter
-var angle_but = null                # orientation demandée à l'arrivée d'un voyage (degrés), ou null
 
 var origine: XROrigin3D
 var camera: XRCamera3D
@@ -172,6 +174,7 @@ var x_calcul := Transform3D.IDENTITY    # idem pour la liste en cours de calcul
 var fil: Thread
 var resultat: Array = []
 var cle_calcul := ""
+var generation := 0                 # change quand le monde est replacé d'un coup : un calcul lancé avant est périmé
 var en_vr := false
 var actif := true                   # faux quand le casque est retiré ou que le menu système est ouvert
 var place := false                  # les panneaux ont été placés à partir d'une vraie position de tête
@@ -277,6 +280,7 @@ func _ready() -> void:
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		_session(xr)
+		attente.visible = true
 	else:
 		camera.position = Vector3(0, 1.6, 0)
 	_placer_devant()
@@ -297,6 +301,7 @@ func _ready() -> void:
 func _choisir_corps(c: String) -> void:
 	corps = c if racines.has(c) else corps
 	racine = int(racines.get(corps, racine))
+	_perimer()
 	_routes()
 	guide = Guide.new(_noms(), _atteignables())
 	guide.niveau = niveau
@@ -313,7 +318,7 @@ func _session(xr: OpenXRInterface) -> void:
 		cible_ips = xr.display_refresh_rate if xr.display_refresh_rate > 0.0 else 72.0
 		if mixte:
 			_mixte(true))
-	# casque retiré ou menu système ouvert : on se tait, on ne lit plus les mains, on ne calcule plus
+	# casque retiré ou menu système ouvert : le guide suspend sa phrase, on ne lit plus les mains, on ne calcule plus
 	xr.session_visible.connect(func() -> void: _activer(false))
 	xr.session_focussed.connect(func() -> void: _activer(true))
 	xr.session_stopping.connect(func() -> void: _activer(false))
@@ -326,6 +331,9 @@ func _activer(oui: bool) -> void:
 	actif = oui
 	prec = null
 	t_pince.clear()
+	t_by.clear()
+	en_saisie.clear()
+	refus.clear()
 	voix.suspendre(not oui)
 	sons.suspendre(not oui)
 	mm_mains.visible_instance_count = 0
@@ -698,6 +706,7 @@ func _scene() -> void:
 		origine.add_child(c)
 		manettes[cote] = c
 		c.button_pressed.connect(_bouton_manette.bind(cote))
+		c.button_released.connect(_bouton_relache.bind(cote))
 		var v := XRController3D.new()      # pose de visée : c'est d'elle que part le rayon du pointeur
 		v.tracker = cote + "_hand"
 		v.pose = "aim"
@@ -747,6 +756,13 @@ func _scene() -> void:
 	presence = load("res://presence.gd").new()
 	add_child(presence)
 	presence.preparer()
+	# message d'attente du lancement, fixé devant les yeux le temps que la tête se pose
+	attente = _texte(camera, Vector3(0, -0.05, -1.3), 30, CLAIR)
+	attente.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	attente.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	attente.no_depth_test = true
+	attente.text = ATTENTE
+	attente.visible = false
 	nom_vise = _etiquette(OR)
 	for i in 10:
 		labels.append(_etiquette(CLAIR))
@@ -828,28 +844,9 @@ func _panneaux() -> void:
 	carte_note = _texte(carte, Vector3(g, -0.118, 0.002), 14, GRIS, 0.61)
 	carte_guide = _texte(carte, Vector3(g, -0.172, 0.002), 17, OR, 0.61)
 	var classe = load("res://panneau.gd")
-	var t := Vector2(0.21, 0.07)
 	menu = load("res://menu.gd").new()      # le menu à onglets (Explorer, Montrer, Visites, Réglages)
 	add_child(menu)
 	menu.preparer(police, contenus.get("visites", []), contenus.get("filtres", []))
-	# listes : visites et filtres
-	p_visites = classe.new(police)
-	add_child(p_visites)
-	var vs: Array = contenus.get("visites", [])
-	p_visites.fond(Vector2(0.47, 0.11 + 0.082 * (vs.size() + 1)))
-	p_visites.titre("Visites guidées", Vector2(0, 0.041 * (vs.size() + 1)), 20.0)
-	for i in vs.size():
-		p_visites.bouton("v:" + str(vs[i].id), str(vs[i].titre), Vector2(0, 0.041 * (vs.size() + 1) - 0.082 * (i + 1)), Vector2(0.43, 0.07))
-	p_visites.bouton("retour", "Retour", Vector2(0, -0.041 * (vs.size() + 1)), Vector2(0.43, 0.07))
-	p_filtres = classe.new(police)
-	add_child(p_filtres)
-	var fs: Array = contenus.get("filtres", [])
-	var nl := ceili(fs.size() / 2.0)
-	p_filtres.fond(Vector2(0.47, 0.11 + 0.082 * (nl + 1)))
-	p_filtres.titre("Montrer…", Vector2(0, 0.041 * (nl + 1)), 20.0)
-	for i in fs.size():
-		p_filtres.bouton("f:" + str(fs[i].id), str(fs[i].nom), Vector2(-0.112 + 0.224 * (i % 2), 0.041 * (nl + 1) - 0.082 * (i / 2 + 1)), t)
-	p_filtres.bouton("retour", "Retour", Vector2(0, -0.041 * (nl + 1)), Vector2(0.43, 0.07))
 	p_visite = classe.new(police)
 	add_child(p_visite)
 	p_visite.fond(Vector2(0.66, 0.1))
@@ -868,23 +865,18 @@ func _panneaux() -> void:
 	bandeau_texte = _texte(bandeau, Vector3(0, 0, 0.002), 20, OR, 0.7)
 	bandeau_texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bandeau_texte.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	p_mini = classe.new(police)
-	add_child(p_mini)
-	p_mini.bouton("menu", "Menu", Vector2(0, 0), Vector2(0.18, 0.07))
 	p_tuto = classe.new(police)
 	add_child(p_tuto)
 	p_tuto.fond(Vector2(0.66, 0.1))
 	p_tuto.bouton("tuto_suiv", "Suivante", Vector2(-0.11, 0), Vector2(0.2, 0.07))
 	p_tuto.bouton("tuto_fin", "Quitter", Vector2(0.11, 0), Vector2(0.2, 0.07))
-	for p in [menu, p_visites, p_filtres, p_visite, p_mini, p_tuto, p_paume]:
+	for p in [menu, p_visite, p_tuto, p_paume]:
 		p.touche.connect(func(_id: String) -> void: sons.jouer("clic"))
 
 
 func _maj_boutons() -> void:
 	menu.etat({"micro": voix.micro, "visite": str(contenus.visites[visite.v].id) if visite != null else "", "filtre": filtre,
 		"etiquettes": etiquettes, "niveau": niveau, "mixte": mixte, "tuto": tuto != null})
-	for f: Dictionary in contenus.get("filtres", []):
-		p_filtres.allume("f:" + str(f.id), str(f.id) == filtre)
 	if visite != null:
 		var n: int = (contenus.visites[visite.v].etapes as Array).size()
 		p_visite.libelle("suiv", "Suivante" if visite.i < n - 1 else "Terminer")
@@ -912,6 +904,8 @@ func _avant() -> Vector3:
 func _placer_devant() -> void:
 	var h := _tete()
 	var f := _avant()
+	if chemin.size() > 1 or x_liste != Transform3D.IDENTITY or x_calcul != Transform3D.IDENTITY:
+		_perimer()
 	chemin = [{"n": racine, "k": -1}]
 	w_s = TAILLE_CORPS
 	w_a = Basis(Vector3.UP, atan2(-f.x, -f.z))
@@ -925,6 +919,16 @@ func _placer_devant() -> void:
 	x_calcul = Transform3D.IDENTITY
 	cle_calcul = ""
 	_replacer_panneaux(true)
+
+
+## Le monde vient d'être replacé d'un coup (retour au corps, changement de corps) : ce qui est affiché, et ce que le
+## fil calcule en ce moment, sont exprimés dans le repère de l'ancien niveau. On cache l'un et on jettera l'autre,
+## plutôt que de montrer une cellule géante à la place du corps.
+func _perimer() -> void:
+	generation += 1
+	cle_calcul = ""
+	for mi in reserve:
+		mi.visible = false
 
 
 ## Hauteur du sol. Si le casque ne la connaît pas (tête trop basse pour être debout ou assis), on la déduit de la tête.
@@ -961,9 +965,7 @@ func _replacer_panneaux(tout_de_suite: bool) -> void:
 		var c := Vector3(ancre_tete.x + dir.x * def[3], ancre_tete.y + def[2], ancre_tete.z + dir.z * def[3])
 		var cible := Transform3D(Basis.IDENTITY, c).looking_at(c + (c - ancre_tete), Vector3.UP)   # la face avant (+z) regarde la tête
 		p.global_transform = cible if tout_de_suite else p.global_transform.interpolate_with(cible, k)
-	# les listes et le bouton « Menu » prennent la place du menu ; les barres de visite et de tutoriel se rangent sous la carte
-	for p in [p_visites, p_filtres, p_mini]:
-		p.global_transform = menu.global_transform
+	# les barres de visite et de tutoriel se rangent sous la carte
 	for p in [p_visite, p_tuto]:
 		p.global_transform = carte.global_transform * Transform3D(Basis.IDENTITY, Vector3(0, -0.32, 0.01))
 
@@ -1407,7 +1409,7 @@ func _calculer(inst: Dictionary) -> void:
 		var i: int = it[1]
 		if (i >= nd.lod_mesh.size() or nd.lod_mesh[i] == null) and not nd.prep.has(i):
 			nd.prep[i] = _preparer(nd, i)
-	resultat = [liste, st.total, seuil_max, dens]
+	resultat = [liste, st.total, seuil_max, dens, inst.generation]
 	t_calcul = maxf(t_calcul, (Time.get_ticks_usec() - t0) / 1000.0)
 
 
@@ -1422,7 +1424,7 @@ func _lancer_calcul() -> void:
 		return
 	cle_calcul = cle
 	var inst := {"chemin": chemin.duplicate(true), "w_s": w_s, "tete": (inv * (h - w_p)) / w_s, "avant": (inv * av).normalized(),
-		"f": F_REF, "budget": budget, "masque": masque}
+		"f": F_REF, "budget": budget, "masque": masque, "generation": generation}
 	x_calcul = Transform3D.IDENTITY
 	if essai:
 		_calculer(inst)
@@ -1433,6 +1435,8 @@ func _lancer_calcul() -> void:
 
 
 func _appliquer() -> void:
+	if resultat.size() > 4 and int(resultat[4]) != generation:
+		return      # calcul lancé avant un retour au corps : sa liste est dans le repère de l'ancien niveau
 	var t0 := Time.get_ticks_usec()
 	var liste: Array = resultat[0]
 	nb_points = resultat[1]
@@ -1725,7 +1729,6 @@ func _menu_paume(dt: float) -> void:
 		sur_panneau = true
 	if id == "menu_bascule":
 		menu_reduit = not menu_reduit
-		sous_menu = ""
 		epingles.erase(menu)
 	elif id != "":
 		_action(id)
@@ -1759,9 +1762,10 @@ func _balayage(dt: float) -> void:
 			_pas_visite(1 if lateral < 0.0 else -1)
 
 
-## Manettes : A ou X parle au guide (ou passe l'introduction), B ou Y revient au corps, un clic sur le joystick recentre.
-## Aucun bouton ne quitte l'application par accident.
-func _bouton_manette(nom: String, _cote: String) -> void:
+## Manettes : A ou X parle au guide (ou passe l'introduction), B ou Y revient au corps (appui bref) ou ouvre le menu
+## (appui tenu), un clic sur le joystick recentre. Le bouton Menu de la manette gauche ouvre aussi le menu : avec la
+## seule manette droite, c'est l'appui tenu sur B qui le remplace. Aucun bouton ne quitte l'application par accident.
+func _bouton_manette(nom: String, cote: String) -> void:
 	if not actif or not place:
 		return
 	if mode == "intro":
@@ -1773,13 +1777,34 @@ func _bouton_manette(nom: String, _cote: String) -> void:
 	if nom == "ax_button":
 		_action("micro")
 	elif nom == "by_button":
-		_action("home")
+		t_by[cote] = 0.0      # la suite se décide au relâchement (bref) ou après TENUE_MENU secondes (tenu)
 	elif nom == "primary_click":
 		_action("recentrer")
 	elif nom == "menu_button":
-		menu_reduit = not menu_reduit
-		sous_menu = ""
-		sons.jouer("clic")
+		_basculer_menu()
+
+
+func _bouton_relache(nom: String, cote: String) -> void:
+	if nom == "by_button" and t_by.has(cote):
+		t_by.erase(cote)
+		if actif and place and mode == "jeu":
+			_action("home")
+
+
+## B ou Y tenu : le menu s'ouvre (ou se referme) au bout de TENUE_MENU secondes, sans attendre le relâchement.
+func _boutons_tenus(dt: float) -> void:
+	for cote: String in t_by.keys():
+		t_by[cote] += dt
+		if t_by[cote] >= TENUE_MENU:
+			t_by.erase(cote)
+			if mode == "jeu":
+				_basculer_menu()
+				_vibrer(cote)
+
+
+func _basculer_menu() -> void:
+	menu_reduit = not menu_reduit
+	sons.jouer("clic")
 
 
 func _vibrer(cote: String, force := 0.3) -> void:
@@ -1802,7 +1827,18 @@ func _a_portee(m: Dictionary) -> bool:
 
 ## Chaque image applique le petit mouvement des mains depuis l'image précédente, directement sur le monde.
 func _gestes(dt: float) -> void:
-	var g := mains.filter(func(x: Dictionary) -> bool: return x.pince and (tenu == null or x.id != tenu.id))
+	# un pincement commencé dans le vide, loin de l'objet, n'attrape rien : il est ignoré jusqu'au relâchement
+	var pincees := {}
+	for m in mains:
+		if m.pince:
+			pincees[m.id] = true
+			if not en_saisie.has(m.id) and not _a_portee(m):
+				refus[m.id] = true
+	for id in refus.keys():
+		if not pincees.has(id):
+			refus.erase(id)
+	en_saisie = pincees
+	var g := mains.filter(func(x: Dictionary) -> bool: return x.pince and not refus.has(x.id) and (tenu == null or x.id != tenu.id))
 	if sur_panneau and prec == null:
 		g = []      # on vise un bouton ou l'on tient un panneau : ce n'est pas une saisie du corps
 	var cle := ""
@@ -1943,9 +1979,6 @@ func _visibilite() -> void:
 			menu.ouvrir()
 		else:
 			menu.fermer()
-	p_mini.visible = false
-	p_visites.visible = false
-	p_filtres.visible = false
 	p_visite.visible = jeu and visite != null
 	p_tuto.visible = jeu and tuto != null and visite == null
 	bandeau.visible = jeu and ligne_guide != ""
@@ -1962,7 +1995,7 @@ func _visibilite() -> void:
 
 const AIDE_MAIN := [["bout", "Pincer bref : choisir"], ["pouce", "Pincer et tenir : saisir"], ["poignet", "Deux mains : agrandir"]]
 const AIDE_MANETTE := [[Vector3(0, 0.0, -0.06), "Index : viser, choisir"], [Vector3(0, -0.05, 0.03), "Majeur : saisir"],
-	[Vector3(0, 0.05, -0.01), "Joystick : zoom · clic : recentrer"], [Vector3(0, 0.035, 0.04), "A/X : guide · B/Y : corps"]]
+	[Vector3(0, 0.05, -0.01), "Joystick : zoom · clic : recentrer"], [Vector3(0, 0.035, 0.04), "A/X : guide · B/Y : corps · tenu : menu"]]
 
 ## Quand on regarde sa main (ou sa manette) un instant, les commandes s'y inscrivent.
 func _aide_mains(dt: float) -> void:
@@ -2003,7 +2036,6 @@ const TUTO := [
 
 func _lancer_tuto() -> void:
 	_arreter_visite(false)
-	sous_menu = ""
 	tuto = {"i": -1, "t": 0.0, "fait": false}
 	_etape_tuto(0)
 
@@ -2260,12 +2292,14 @@ func _maj_masque() -> void:
 	cle_calcul = ""
 
 
-## Ramène ce qu'on regarde devant soi, où que l'on soit et quoi qu'on ait fait.
+## Ramène ce qu'on regarde devant soi, où que l'on soit et quoi qu'on ait fait. Un voyage en cours (étape de visite,
+## objet demandé) n'est pas perdu : il repart du nouvel emplacement.
 func _recentrer() -> void:
 	_evt("recentrer")
 	if mode == "intro":
 		intro.placer(_tete(), _avant())
 		return
+	var en_route = voy
 	if chemin.size() == 1:
 		var c := couche_cible
 		_placer_devant()
@@ -2281,6 +2315,25 @@ func _recentrer() -> void:
 			w_s = 0.42
 		_borner(w_p)
 		_replacer_panneaux(true)
+	if visite != null and not visite.arrive:
+		_etape_visite(visite.i)
+	elif en_route != null:
+		var route: Array = en_route.route
+		aller(racine if route.is_empty() else int(route[-1].n), en_route.taille, en_route.angle)
+
+
+## « Revenir au corps » : le point de départ, pour de bon. Plus de visite, plus de parcours du guide en ligne, plus de
+## proposition en attente ni de présentation promise à l'arrivée, plus d'effet ni de filtre : le corps entier, devant soi.
+func _revenir_au_corps() -> void:
+	_arreter_visite(false)
+	_interrompre()
+	proposition = -1
+	dire_a_l_arrivee = false
+	arrivee_du_visiteur = false
+	_effets([])
+	if filtre != "tout":
+		_regler_filtre("tout", false)
+	_placer_devant()
 
 
 func _action(id: String) -> void:
@@ -2307,8 +2360,6 @@ func _action(id: String) -> void:
 			_arreter_visite(false)
 			menu_reduit = false
 			menu.aller_page(1)
-		"retour":
-			sous_menu = ""
 		"etiquettes":
 			etiquettes = not etiquettes
 			_enregistrer_reglages()
@@ -2324,9 +2375,8 @@ func _action(id: String) -> void:
 		"recentrer":
 			_recentrer()
 		"home":
-			_arreter_visite(false)
 			voix.taire()
-			_placer_devant()
+			_revenir_au_corps()
 			_evt("recentrer")
 		"tuto":
 			if tuto != null:
@@ -2341,9 +2391,6 @@ func _action(id: String) -> void:
 			_fin_tuto()
 		"reduire":
 			menu_reduit = true
-			sous_menu = ""
-		"menu":
-			menu_reduit = false
 		"depart":
 			_enregistrer_reglages()
 			_ouvrir_intro(true)
@@ -2520,6 +2567,7 @@ func _entendu(phrase: String) -> void:
 		"oui":
 			var c := proposition
 			proposition = -1
+			_arreter_visite(false)      # sinon la visite en cours reprendrait la main en plein voyage
 			dire_a_l_arrivee = true
 			voix.dire(["p_emmene"])
 			aller(c)
@@ -2553,8 +2601,7 @@ func _entendu(phrase: String) -> void:
 			_arreter_visite(false)
 			_regler_filtre(cle if cle != "" else "tout")
 		"retour":
-			_arreter_visite(false)
-			_placer_devant()
+			_revenir_au_corps()
 			_dire(["p_retour"], PHRASES.retour)
 		"remonter":
 			if chemin.size() > 1:
@@ -2600,61 +2647,6 @@ func _est_question(phrase: String) -> bool:
 	return false
 
 
-## Réponse du mode en ligne (prototype) : une phrase du guide, puis des actions choisies par le modèle parmi une
-## liste fermée (aller, filtre, noms, effet, visite écrite), ou une visite improvisée sur des objets existants.
-## Le relais a déjà vérifié chaque cible ; on revérifie ici qu'elle existe dans ce corps.
-func _reponse_api(r: Dictionary) -> void:
-	attente_api = false
-	_ligne(str(r.reponse))
-	tenue_bandeau = 4.0 + 0.35 * str(r.reponse).split(" ").size()      # le temps de lire, même sans voix
-	if str(r.get("audio", "")) != "":
-		voix.dire_wav(str(r.audio))
-	print("guide en ligne : ", (r.actions as Array).size(), " action(s)", ", visite improvisée" if r.visite != null else "")
-	if int(r.niveau) != niveau:
-		_regler_niveau(int(r.niveau))
-	if r.visite != null:
-		_jouer_impro(r.visite)
-		return
-	var fx: Array = []
-	for a: Dictionary in r.actions:
-		match str(a.type):
-			"aller":
-				var i := _indice(str(a.cible))
-				if i >= 0 and i != chemin[-1].n and (i == racine or parent_de[i].x >= 0):
-					_arreter_visite(false)
-					proposition = -1
-					aller(i, TAILLE_CORPS if i == racine else 0.42)
-			"filtre":
-				_arreter_visite(false)
-				_regler_filtre(str(a.id), false)
-			"etiquettes":
-				etiquettes = bool(a.oui)
-				_enregistrer_reglages()
-			"effet":
-				fx.append([str(a.cible), str(a.mode), float(a.cycles)])
-			"visite":
-				_lancer_visite(str(a.id))
-	if visite == null:
-		_effets(fx)
-	_maj_boutons()
-
-
-## Visite improvisée par le guide en ligne : jouée par le même moteur que les visites écrites, jamais enregistrée.
-## Elle n'a pas de voix : son texte s'affiche sur la carte, marqué comme improvisé.
-func _jouer_impro(v: Dictionary) -> void:
-	_arreter_visite(false)
-	var vs: Array = contenus.visites
-	if not vs.is_empty() and str(vs[-1].id) == "impro":
-		vs.pop_back()
-	v["titre"] = "Improvisé par le guide · " + str(v.get("titre", ""))
-	vs.append(v)
-	sous_menu = ""
-	menu_reduit = true
-	proposition = -1
-	visite = {"v": vs.size() - 1, "i": -1, "t": 0.0, "arrive": false, "calme": 0.0}
-	_etape_visite(0)
-
-
 func _accueil() -> void:
 	_dire(["p_accueil"], PHRASES.accueil)
 
@@ -2678,7 +2670,8 @@ func _lancer_visite(id := "") -> void:
 		return
 	if visite != null and visite.v == v and visite.i == 0 and visite.t < 6.0:
 		return
-	sous_menu = ""
+	tuto = null      # une visite lancée pendant le tutoriel le referme
+	cle_carte = ""
 	menu_reduit = true
 	proposition = -1
 	print("visite : ", vs[v].id)
@@ -2994,7 +2987,6 @@ func _ouvrir_intro(menu_seul: bool) -> void:
 		return
 	_arreter_visite(false)
 	voix.taire()
-	sous_menu = ""
 	mode = "intro"
 	if intro == null:
 		intro = load("res://intro.gd").new()
@@ -3058,6 +3050,10 @@ var p_paume: Node3D
 var traces := {}
 var t_balayage := 0.0
 var refus := {}                     # saisies commencées trop loin de l'objet : ignorées jusqu'au relâchement
+var en_saisie := {}                 # mains (ou manettes) qui serraient déjà à l'image précédente
+var t_by := {}                      # manettes dont le bouton B ou Y est tenu : depuis combien de secondes
+var t_lancement := 0.0              # temps passé à attendre une tête immobile, au lancement
+var attente: Label3D                # message affiché pendant cette attente (jamais d'écran noir)
 var bandeau: Node3D                 # sous-titres du guide, sous l'objet
 var bandeau_texte: Label3D
 var t_bandeau := 0.0
@@ -3083,8 +3079,7 @@ var t_partiel := 9.0                # temps écoulé depuis la dernière parole 
 var tenue_bandeau := 3.0
 var epingles := {}
 var tenu = null                     # panneau tenu en main : {p, id, q, ecart}
-var menu_reduit := true           # réduit par défaut : un bouton « Menu », ou la paume, le rappelle
-var p_mini: Node3D
+var menu_reduit := true           # réduit par défaut : la paume, le bouton Menu ou un appui long sur B/Y le rappelle
 var p_tuto: Node3D
 var tuto = null                     # tutoriel en cours : {i, t, fait}
 var aides: Array[Label3D] = []
@@ -3105,6 +3100,7 @@ var presente := false               # l'objet courant vient d'être présenté (
 func _process(dt: float) -> void:
 	if essai or camera == null:
 		return
+	dt = minf(dt, DT_MAX)      # après une pause (menu système, casque posé), une image peut durer des secondes
 	images += 1
 	if OS.get_environment("GALAXIE_QUESTION") != "" and not en_vr:
 		t_essai_ligne += dt
@@ -3121,18 +3117,23 @@ func _process(dt: float) -> void:
 		return
 	if en_vr and not place:
 		_visibilite()
+		attente.visible = true      # dès la première image : jamais d'écran noir
 		var av0 := -camera.global_basis.z
 		var calme := rad_to_deg(av0.angle_to(avant_prec)) / maxf(dt, 0.001) < 15.0 and av0.y > -0.34 and av0.y < 0.26
 		avant_prec = av0
 		t_place = t_place + dt if (_tete().y > 0.4 and calme) else 0.0
-		if t_place > 1.0:
-			# la tête est suivie depuis un instant : c'est seulement maintenant qu'on sait où est « devant »
+		t_lancement += dt
+		if t_place > 1.0 or t_lancement > ATTENTE_MAX:
+			# la tête est suivie depuis un instant : c'est seulement maintenant qu'on sait où est « devant ».
+			# Si elle ne se pose pas, on démarre quand même : « recentrer » replacera tout.
 			place = true
+			attente.visible = false
 			_placer_devant()
 			_ouvrir_intro(false)
 		return
 	dt_image = dt
 	_adapter_budget(dt)
+	_boutons_tenus(dt)
 	_lire_mains(dt)
 	_visibilite()
 	t_partiel += dt
@@ -3425,7 +3426,8 @@ func _etude_enfant(nd: Noeud, nom: String) -> int:
 
 
 ## Essai automatique (godot --headless -- --essai) : zoome sans s'arrêter, vérifie qu'on descend bien dans les niveaux,
-## puis vérifie que le voyage guidé atteint chaque objet du modèle et que le guide comprend les demandes types.
+## puis vérifie que le voyage guidé atteint chaque objet du modèle, que le guide comprend les demandes types et que les
+## défauts corrigés avant la mise en ligne ne reviennent pas (_essai_comportements).
 func _essai() -> void:
 	w_s = 0.5
 	w_p = Vector3(0, 1.15 - 0.868 * w_s, -0.95)      # la tête du modèle sous le point manipulé
@@ -3471,8 +3473,156 @@ func _essai() -> void:
 		if not bon:
 			print("guide : « ", c[0], " » → ", d.action, " ", noeuds[d.cible].nom if d.cible >= 0 else "", " (attendu ", c[1], " ", c[2], ")")
 			ok = false
+	ok = _essai_comportements() and ok
 	print("ESSAI ", "OK" if ok else "ÉCHEC", " — profondeur atteinte : ", plus_profond)
+	await get_tree().create_timer(0.2).timeout      # le temps que le son d'essai soit rendu au système
 	get_tree().quit(0 if ok else 1)
+
+
+## Mène le voyage en cours à son terme (ou pendant `pas_max` images de 16 ms).
+func _essai_voyager(pas_max := 6000) -> void:
+	var pas := 0
+	while voy != null and pas < pas_max:
+		_voyage(0.016)
+		pas += 1
+
+
+func _essai_nb_visibles() -> int:
+	var n := 0
+	for mi in reserve:
+		if mi.visible:
+			n += 1
+	return n
+
+
+## Les défauts relevés avant la mise en ligne, rejoués sans casque. Chaque vérification porte le nom de ce qu'elle
+## protège ; l'essai échoue si l'une d'elles manque.
+func _essai_comportements() -> bool:
+	var rates := PackedStringArray()
+	var nb := 0
+	place = true
+	sons.suspendre(true)      # pas de son pendant l'essai
+	# 1. Recentrer pendant une étape de visite : le voyage repart au lieu de laisser l'étape en panne trente secondes.
+	nb += 1
+	_placer_devant()
+	_lancer_visite("sang")
+	_essai_voyager()
+	_pas_visite(1)
+	_essai_voyager(40)
+	var etape: Dictionary = contenus.visites[visite.v].etapes[visite.i]
+	var en_chemin: bool = voy != null and not visite.arrive
+	_recentrer()
+	var reparti: bool = voy != null
+	_essai_voyager()
+	if not (en_chemin and reparti and visite != null and visite.arrive and _courant().nom == str(etape.cible)):
+		rates.append("recentrer pendant une étape de visite")
+	# 2. Un « oui » pendant une visite la quitte avant de partir ; une visite lancée pendant le tutoriel le referme.
+	nb += 1
+	proposition = _indice("Neurone")
+	_entendu("oui")
+	if visite != null or voy == null or proposition != -1:
+		rates.append("« oui » pendant une visite")
+	_essai_voyager()
+	nb += 1
+	tuto = {"i": 2, "t": 0.0, "fait": false}
+	_lancer_visite("nerfs")
+	if tuto != null or visite == null:
+		rates.append("visite lancée pendant le tutoriel")
+	# 3. « Revenir au corps » remet tout au départ : visite, filtre, proposition, annonce d'arrivée, voyage.
+	nb += 1
+	_arreter_visite(false)
+	_regler_filtre("sang", false)
+	aller(_indice("Cardiomyocyte"))
+	_essai_voyager()
+	_lancer_calcul()
+	var perime := resultat.duplicate()      # ce qu'un fil lancé avant le retour rendrait après lui
+	var profond := _essai_nb_visibles()
+	proposition = _indice("Neurone")
+	dire_a_l_arrivee = true
+	_action("home")
+	if filtre != "tout" or masque != 0 or proposition != -1 or dire_a_l_arrivee or voy != null or visite != null or chemin.size() != 1:
+		rates.append("revenir au corps")
+	# 4. Après ce retour, la liste calculée dans l'ancien niveau n'est ni gardée à l'écran ni appliquée.
+	nb += 1
+	var cache := _essai_nb_visibles()
+	resultat = perime
+	_appliquer()
+	var jete := _essai_nb_visibles()
+	_lancer_calcul()
+	var corps_vu := false
+	for i in reserve.size():
+		if reserve[i].visible and cases_cle[i] >= 0 and cases_cle[i] / 100000 == racine:
+			corps_vu = true
+	if profond == 0 or cache != 0 or jete != 0 or not corps_vu:
+		rates.append("image périmée après le retour au corps (%d, %d, %d)" % [profond, cache, jete])
+	# 5. Un pincement dans le vide n'attrape pas le corps ; près de lui, il le saisit.
+	nb += 1
+	_placer_devant()
+	var depart := w_p
+	var loin := w_p + Vector3(3.0, 0.5, 0.0)
+	pointeurs.clear()
+	for i in 3:
+		mains = [{"id": "right", "pos": loin + Vector3(0.1 * i, 0, 0), "pince": true, "q": Quaternion.IDENTITY, "manette": false}]
+		_gestes(0.016)
+	var ignore: bool = w_p == depart and refus.has("right")
+	mains = [{"id": "right", "pos": loin, "pince": false, "q": Quaternion.IDENTITY, "manette": false}]
+	_gestes(0.016)
+	var libere: bool = refus.is_empty()
+	for i in 3:
+		mains = [{"id": "right", "pos": depart + Vector3(0.1 * i, 0, 0.2), "pince": true, "q": Quaternion.IDENTITY, "manette": false}]
+		_gestes(0.016)
+	if not (ignore and libere and w_p.distance_to(depart + Vector3(0.2, 0, 0)) < 0.001):
+		rates.append("saisie dans le vide")
+	mains.clear()
+	_gestes(0.016)
+	# 6. Menu avec la seule manette droite : B tenu l'ouvre, B bref revient au corps.
+	nb += 1
+	menu_reduit = true
+	_bouton_manette("by_button", "right")
+	_boutons_tenus(TENUE_MENU + 0.1)
+	_bouton_relache("by_button", "right")
+	var ouvert: bool = not menu_reduit
+	_regler_filtre("nerfs", false)
+	_bouton_manette("by_button", "right")
+	_boutons_tenus(0.1)
+	_bouton_relache("by_button", "right")
+	if not ouvert or menu_reduit or filtre != "tout":
+		rates.append("menu à la manette droite")
+	# 7. Une pause du système suspend la phrase du guide sans la perdre.
+	nb += 1
+	var son := AudioStreamWAV.new()
+	son.format = AudioStreamWAV.FORMAT_16_BITS
+	son.mix_rate = 22050
+	var octets := PackedByteArray()
+	octets.resize(44100)
+	son.data = octets
+	voix.dire([son])
+	var parlait: bool = voix.parle()
+	voix.suspendre(true)
+	var suspendu: bool = voix.parle()
+	voix.suspendre(false)
+	if not (parlait and suspendu and voix.parle()):
+		rates.append("pause pendant que le guide parle")
+	voix.taire()
+	# 8. Tout filtre et toute visite de contenus.json se demandent à la voix.
+	nb += 1
+	var muets := PackedStringArray()
+	for f: Dictionary in contenus.get("filtres", []):
+		var connu := false
+		for g: Array in Guide.FILTRES:
+			connu = connu or str(g[0]) == str(f.id)
+		if not connu:
+			muets.append("filtre " + str(f.id))
+	for v: Dictionary in contenus.get("visites", []):
+		var connu := false
+		for t: Array in Guide.THEMES:
+			connu = connu or str(t[0]) == str(v.id)
+		if not connu:
+			muets.append("visite " + str(v.id))
+	if not muets.is_empty():
+		rates.append("inaccessible à la voix : " + ", ".join(muets))
+	print("comportements : ", nb - rates.size(), " / ", nb, "" if rates.is_empty() else " | ratés : " + " ; ".join(rates))
+	return rates.is_empty()
 
 
 ## Écrit la liste de tout ce que le guide peut dire (identifiant du clip → texte), pour fabriquer les enregistrements.
