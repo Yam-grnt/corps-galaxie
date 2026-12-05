@@ -33,6 +33,9 @@ if echo "$badge" | grep -q "name='android.permission.INTERNET'"; then echec "il 
 manifeste="$("$outils/aapt2" dump xmltree --file AndroidManifest.xml "$apk")"
 echo "$manifeste" | grep -q "excludeFromRecents.*=true" || echec "l'activité de lancement n'est pas retirée des applications récentes"
 echo "$manifeste" | grep -q "com.oculus.intent.category.VR" || echec "la catégorie com.oculus.intent.category.VR manque"
-echo "$manifeste" | grep -A1 "com.oculus.supportedDevices" | grep -q "quest3" || echec "com.oculus.supportedDevices ne cite pas quest3"
+# appareils : Quest 3 et Quest 3S, rien d'autre (Quest 2 et Quest Pro seulement après un essai sur ce matériel)
+appareils="$(echo "$manifeste" | grep -A1 "com.oculus.supportedDevices" | grep -o '"[a-z0-9|]*"' | head -1 | tr -d '"')"
+echo "Appareils déclarés : $appareils"
+[ "$appareils" = "quest3|quest3s" ] || echec "com.oculus.supportedDevices vaut « $appareils » au lieu de « quest3|quest3s »"
 
 echo "APK conforme aux règles de paquet relevées."

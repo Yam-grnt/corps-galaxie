@@ -5,6 +5,8 @@ plugin-voix/local.properties
 serveur/node_modules/
 godot/build/
 godot/android/
+# extension OpenXR Vendors : téléchargée par les flux de fabrication, jamais commitée
+godot/addons/godotopenxrvendors/
 godot/.godot/
 *.apk
 essai-voix.wav

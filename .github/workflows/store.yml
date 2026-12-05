@@ -39,7 +39,8 @@ concurrency:
 
 env:
   GODOT: 4.4.1
-  EXTENSION_XR: 4.0.0-stable
+  # 4.2.2 : première version qui déclare le Quest 3S et qui corrige les plantages sous Godot 4.4 (store/EXIGENCES.md § 7)
+  EXTENSION_XR: 4.2.2-stable
   PIPER_VERSION: 2023.11.14-2
   VOIX_URL: https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium
 

@@ -35,6 +35,7 @@ class ExportVoix extends EditorExportPlugin:
 		return PackedStringArray()      # plus rien à télécharger : tout est dans l'AAR
 
 	## Le store de Meta exige, pour une application immersive, le suivi de tête « required="true" » ; l'extension
-	## OpenXR Vendors 4.0.0 le déclare facultatif. Cette ligne du manifeste remplace la sienne (store/EXIGENCES.md).
+	## OpenXR Vendors 4.2.2 le déclare toujours facultatif, sauf quand la limite de jeu est désactivée (ce n'est pas
+	## notre cas). Cette ligne du manifeste remplace la sienne (store/EXIGENCES.md).
 	func _get_android_manifest_element_contents(_platform: EditorExportPlatform, _debug: bool) -> String:
 		return "    <uses-feature tools:node=\"replace\" android:name=\"android.hardware.vr.headtracking\" android:required=\"true\" android:version=\"1\" />\n"

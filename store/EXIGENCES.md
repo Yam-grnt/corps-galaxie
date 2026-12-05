@@ -17,16 +17,16 @@ Ces règles changent souvent : relire la liste des contrôles (`publish-quest-re
 | Niveau d'API visé (`targetSdkVersion`) | 34 exigé pour une application immersive | `publish-mobile-manifest` (30 nov. 2026) | `gradle_build/target_sdk="34"` | conforme |
 | Niveau d'API minimal (`minSdkVersion`) | 32 recommandé ; 29 à 34 acceptés | `publish-mobile-manifest` | `gradle_build/min_sdk="32"` | conforme |
 | `installLocation` | `auto` | `publish-mobile-manifest` | valeur du modèle Android de Godot 4.4.1 (`platform/android/java/app/AndroidManifest.xml`) | conforme |
-| Suivi de tête | `<uses-feature android:name="android.hardware.vr.headtracking" android:required="true" android:version="1"/>` pour une application immersive | `publish-mobile-manifest` | l'extension OpenXR Vendors 4.0.0 déclare `required="false"` ; corrigé par `addons/galaxie_voix/export_plugin.gd`, qui remplace la ligne | à vérifier sur l'APK fabriqué (`aapt dump badging`, fait par `store.yml`) |
+| Suivi de tête | `<uses-feature android:name="android.hardware.vr.headtracking" android:required="true" android:version="1"/>` pour une application immersive | `publish-mobile-manifest` | l'extension OpenXR Vendors 4.2.2 déclare encore `required="false"` (manifeste de son AAR Meta) ; corrigé par `addons/galaxie_voix/export_plugin.gd`, qui remplace la ligne | à vérifier sur l'APK fabriqué (`aapt dump badging`, fait par `store.yml`) |
 | Non débogable | `android:debuggable` faux ou absent | `publish-mobile-manifest` | préréglage « Store » exporté avec `--export-release` | conforme |
 | Activité de lancement | action `MAIN`, catégorie `com.oculus.intent.category.VR` (OpenXR) | `publish-mobile-manifest` | ajoutées par l'extension OpenXR Vendors (`meta_export_plugin.cpp`) | conforme |
 | Hors des applications récentes | `android:excludeFromRecents="true"` sur l'activité de lancement | `publish-mobile-manifest` | `package/exclude_from_recents=true` dans « Store » (était `false`) | conforme |
-| Appareils pris en charge | `com.oculus.supportedDevices` : `quest2`, `questpro`, `quest3`, `quest3s`, `vrglasses`, séparés par `\|` | `publish-mobile-manifest` | `quest3` seul (voir Quest 3S plus bas) | conforme pour le Quest 3 |
+| Appareils pris en charge | `com.oculus.supportedDevices` : `quest2`, `questpro`, `quest3`, `quest3s`, `vrglasses`, séparés par `\|` | `publish-mobile-manifest` | `quest3\|quest3s` (voir § 7) ; contrôlé par `outils/verifier-apk.sh` | à vérifier sur l'APK fabriqué ; essai sur un Quest 3S : casque |
 | Nom | `android:label` = nom de l'application, unique sur la plateforme | `publish-mobile-manifest` | « Le corps galaxie » | unicité : toi, à la création |
 | Signature | schéma v2 ; toutes les mises à jour signées par le même certificat ; vérifier avec `apksigner verify --verbose` | `publish-mobile-app-signing` (31 juil. 2024), `vrc-quest-packaging-2` | signature Gradle de Godot, vérifiée par `store.yml` avant tout envoi | à vérifier au premier lancement de `store.yml` |
 | Architecture | 64 bits seulement | `vrc-quest-packaging-6` | `arm64-v8a` seul | conforme |
 | Taille | APK < 1 Go (fichier d'extension OBB < 4 Go) | `vrc-quest-packaging-5`, `publish-upload-overview` (26 mars 2026) | environ 65 Mo d'extension vocale + les enregistrements (390 Mo en WAV avant compression) ; mesuré par `store.yml` | à vérifier |
-| Moteur et SDK pris en charge, chargeur OpenXR de Khronos | exigé | `vrc-quest-packaging-4` | Godot 4.4.1 + OpenXR Vendors 4.0.0 (chargeur Khronos) | Godot n'est pas nommé dans la page : **non confirmé** |
+| Moteur et SDK pris en charge, chargeur OpenXR de Khronos | exigé | `vrc-quest-packaging-4` | Godot 4.4.1 + OpenXR Vendors 4.2.2 (chargeur Khronos) | Godot n'est pas nommé dans la page : **non confirmé** |
 | Fonctions Android absentes des casques | interdites | `vrc-quest-packaging-3` | aucune déclarée | conforme |
 
 ## 2. Permissions
@@ -123,11 +123,27 @@ Contrôles **conseillés** (non bloquants) et écarts connus :
 
 ## 7. Points propres au projet
 
-- **Quest 3S** — la valeur `quest3s` existe (`publish-mobile-manifest`), mais l'extension OpenXR Vendors 4.0.0 ne
-  sait écrire que `quest`, `quest2`, `quest3`, `questpro` (source : `meta_export_plugin.cpp`, étiquette
-  `4.0.0-stable`). `quest3s` arrive avec la version 4.2.0 (`CHANGES.md` du dépôt GodotVR/godot_openxr_vendors) ; la
-  4.2.2 corrige des plantages sous Godot 4.4. Passer à 4.2.2 ou plus demande un essai au casque : **non appliqué**.
-  Qu'une application déclarée `quest3` soit proposée ou non aux possesseurs d'un Quest 3S : **non confirmé**.
+- **Quest 3S** — visé depuis le 5 décembre 2026. L'extension OpenXR Vendors passe de 4.0.0 à **4.2.2-stable** dans
+  les deux flux (`apk.yml`, `store.yml`). Lu le 5 décembre 2026 dans le dépôt GodotVR/godot_openxr_vendors :
+  - `CHANGES.md` : 4.2.0 « Add `quest3s` to the list of supported devices » ; 4.2.2 « Fix crashes when using the
+    plugin on Godot 4.4.x ». Les versions 4.x demandent Godot 4.4 ou plus (`README.md`,
+    `compatibility_minimum = "4.4"` dans `plugin.gdextension`) ; les 5.x demandent Godot 4.6 : exclues. La 4.3.1 est
+    la dernière des 4.x ; elle n'apporte rien dont le projet se sert (Android XR, assistant de configuration) et n'a
+    donc pas été retenue.
+  - `meta_export_plugin.cpp` (étiquette `4.2.2-stable`) : il n'y a **pas d'option séparée pour le Quest 3S** ;
+    `meta_xr_features/quest_3_support=true` écrit `quest3|quest3s`. Le préréglage d'export n'a donc pas changé.
+  - Le suivi de tête reste déclaré `required="false"` par l'AAR ; l'extension ne le passe à `true` que si
+    `meta_xr_features/boundary_mode` vaut « Disabled ». Le correctif de `addons/galaxie_voix/export_plugin.gd` reste
+    donc **nécessaire** (et ne fait pas doublon tant que la limite de jeu reste activée).
+  - Vérifié sans casque : avec la 4.2.2 chargée par Godot 4.4.1 (Linux, `--headless --xr-mode off`), `--essai` finit
+    par « ESSAI OK » et l'essai du guide donne 299 / 299. **Non vérifié** : l'export Android lui-même (pas de SDK
+    Android dans la session ; `store.yml` le fera et `verifier-apk.sh` exige `quest3|quest3s`), et le comportement
+    sur un Quest 3 et un Quest 3S réels.
+  - Le Quest 3S a la même puce que le Quest 3 mais d'autres lentilles et une définition d'écran plus basse
+    (**non confirmé** par une page officielle lue) : refaire sur lui au moins les § 1, 2, 5 et 10 de `ESSAI-CASQUE.md`.
+- **Quest 2 et Quest Pro** — `quest_2_support` et `quest_pro_support` restent à `false` : **à n'activer qu'après un
+  essai sur ce matériel** (puce plus lente : la fréquence d'images n'y a jamais été mesurée). De plus, le Quest Pro
+  et le premier Quest « are not approved for users under 13 » (`age-groups`, 28 oct. 2026).
 - **Fréquence d'images** — voir Performance.1 ; 72 Hz au minimum sur Quest 3.
 - **Écran de lancement du système** (`com.oculus.ossplash`) : option « instant splash screen » de l'extension ;
   aucune page lue ne l'exige. Non activée ; à essayer au casque.
@@ -139,7 +155,7 @@ Contrôles **conseillés** (non bloquants) et écarts connus :
 ## Récapitulatif des « non confirmé »
 
 1. Godot 4.4.1 comme « moteur pris en charge » (Packaging.4).
-2. Quest 3S : visibilité d'une application déclarée `quest3` seulement.
+2. Quest 3S : différences matérielles avec le Quest 3 (aucune page officielle lue) ; export Android avec OpenXR Vendors 4.2.2 jamais exécuté.
 3. Contenu du questionnaire IARC.
 4. Valeurs et critères du niveau de confort.
 5. Nombre maximal de mots-clés ; listes exactes des valeurs proposées par le tableau de bord (modes, manettes).
