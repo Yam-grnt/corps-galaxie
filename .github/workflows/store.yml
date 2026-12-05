@@ -20,11 +20,6 @@ on:
         description: "Envoyer sur le canal ALPHA de Meta (si META_APP_ID et META_APP_SECRET existent)"
         type: boolean
         default: true
-      groupe_age:
-        description: "Groupe d'âge déclaré à Meta (voir store/fiche/reponses.md)"
-        type: choice
-        options: [TEENS_AND_ADULTS, MIXED_AGES, CHILDREN]
-        default: TEENS_AND_ADULTS
       notes:
         description: "Nouveautés de cette version (une ligne)"
         required: false
@@ -41,6 +36,10 @@ env:
   GODOT: 4.4.1
   # 4.2.2 : première version qui déclare le Quest 3S et qui corrige les plantages sous Godot 4.4 (store/EXIGENCES.md § 7)
   EXTENSION_XR: 4.2.2-stable
+  # Groupe d'âge déclaré à Meta : « Teens and Adults (13+) ». Valeurs admises par ovr-platform-util : TEENS_AND_ADULTS,
+  # MIXED_AGES, CHILDREN (page publish-reference-platform-command-line-utility, lue le 5 décembre 2026).
+  # Ne pas le changer ici seulement : MIXED_AGES impose l'API Get Age Category (store/EXIGENCES.md § 8).
+  GROUPE_AGE: TEENS_AND_ADULTS
   PIPER_VERSION: 2023.11.14-2
   VOIX_URL: https://huggingface.co/rhasspy/piper-voices/resolve/v1.0.0/fr/fr_FR/siwis/medium
 
@@ -174,14 +173,14 @@ jobs:
         with:
           name: corps-galaxie-store
           path: godot/build/corps-galaxie-store.apk
-          retention-days: 7
+          # application payante : l'APK signé ne reste qu'un jour (le minimum), et le dépôt doit être privé — store/SIGNATURE.md
+          retention-days: 1
 
       - name: Envoyer sur le canal ALPHA de Meta
         if: ${{ inputs.envoyer }}
         env:
           META_APP_ID: ${{ secrets.META_APP_ID }}
           META_APP_SECRET: ${{ secrets.META_APP_SECRET }}
-          GROUPE_AGE: ${{ inputs.groupe_age }}
           NOTES: ${{ inputs.notes }}
         run: |
           if [ -z "$META_APP_ID" ] || [ -z "$META_APP_SECRET" ]; then

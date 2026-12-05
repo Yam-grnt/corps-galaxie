@@ -60,7 +60,16 @@ bouton qu'une fois le fichier `store.yml` présent sur la branche par défaut).
   envois portant le même numéro.
 - Sans les trois secrets de la clé, la fabrication s'arrête tout de suite et dit lesquels manquent.
 - Sans les deux secrets de Meta, l'APK est fabriqué et vérifié, mais pas envoyé : il se télécharge depuis la page
-  de l'exécution (fichier `corps-galaxie-store`, gardé 7 jours).
+  de l'exécution (fichier `corps-galaxie-store`, gardé 1 jour).
+
+**L'application est payante : cet APK signé est le produit vendu.** Dans un dépôt public, toute personne connectée à
+GitHub peut télécharger les fichiers produits par une exécution. Donc, avant le premier lancement de `store.yml` :
+passer le dépôt en **privé** (Settings → General → Danger Zone → Change visibility), ou, à défaut, supprimer le
+fichier `corps-galaxie-store` à la main dès la fin de chaque exécution (page de l'exécution → Artifacts → corbeille).
+Un jour est la durée de conservation la plus courte que GitHub accepte. Attention : GitHub Pages sur un dépôt privé
+demande une offre payante de GitHub ; sinon, publier `docs/` depuis un petit dépôt public séparé.
+La publication « APK de test » (`apk.yml`, clé de test) est publique elle aussi : à retirer, ou à ne plus alimenter,
+avant la mise en vente.
 
 La chaîne vérifie elle-même l'APK (`outils/verifier-apk.sh`) : signature au schéma v2, clé qui n'est pas celle de
 test, non débogable, 64 bits, niveaux d'API, suivi de tête obligatoire, pas de permission INTERNET, moins de 1 Go.

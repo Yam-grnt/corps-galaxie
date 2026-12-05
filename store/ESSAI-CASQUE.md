@@ -1,8 +1,12 @@
-# Liste d'essai au casque — Quest 3
+# Liste d'essai au casque — Quest 3 et Quest 3S
 
 À faire sur la version installée **depuis le store** (canal ALPHA), pas sur une version de test : c'est elle que
 Meta examinera. Noter pour chaque ligne : ✔, ✘ (avec ce qui s'est passé), ou « sans objet ».
 Les numéros entre parenthèses renvoient aux contrôles de Meta (`EXIGENCES.md`).
+
+L'application déclare le **Quest 3 et le Quest 3S** (extension OpenXR Vendors 4.2.2, jamais essayée au casque) : faire
+toute la liste sur le Quest 3, puis au moins les § 1, 2, 3, 5 et 10 sur un Quest 3S. Sans Quest 3S sous la main, le
+dire : on retire alors cet appareil de la déclaration plutôt que de le déclarer sans essai.
 
 Outil de mesure : **OVR Metrics Tool** (gratuit, sur le store), en mode superposition : images par seconde,
 images perdues, niveaux de processeur et de carte graphique, température.
@@ -10,6 +14,9 @@ images perdues, niveaux de processeur et de carte graphique, température.
 ## 1. Installation et lancement
 
 - [ ] L'application s'installe depuis le store et porte la bonne icône et le bon nom.
+- [ ] Elle est proposée et s'installe aussi sur le Quest 3S. (nouveau)
+- [ ] Premier lancement après le passage à l'extension 4.2.2 : pas de plantage, les mains et la réalité mixte
+      marchent comme avant. (nouveau)
 - [ ] Au lancement : une image suivie par la tête apparaît en moins de 4 s — le message d'attente, puis
       l'introduction (Performance.3). Jamais d'écran noir prolongé.
 - [ ] Le message d'attente disparaît au plus tard après 3 s, même en bougeant la tête.
